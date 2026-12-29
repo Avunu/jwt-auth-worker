@@ -1,0 +1,30 @@
+/** Where a site sends people to sign in. */
+const AUTHORIZE_PATH = "/oauth2/authorize";
+/** Page that confirms an existing session at a site it has not been used at. */
+const CONTINUE_PATH = "/continue";
+/** OIDC discovery document. */
+const DISCOVERY_PATH = "/.well-known/openid-configuration";
+/** Where Better Auth sends requests it cannot return to a site. */
+const ERROR_PATH = "/error";
+/** Public signing keys. */
+const JWKS_PATH = "/.well-known/jwks.json";
+/** Page that asks for an address, then for the emailed code. */
+const SIGN_IN_PATH = "/sign-in";
+/** Where a site sends people to sign out. */
+const SIGN_OUT_PATH = "/oauth2/end-session";
+/** Exchanges a code for tokens. */
+const TOKEN_PATH = "/oauth2/token";
+/** Returns the signed-in person's claims for an access token. */
+const USERINFO_PATH = "/oauth2/userinfo";
+
+export {
+	AUTHORIZE_PATH,
+	CONTINUE_PATH,
+	DISCOVERY_PATH,
+	ERROR_PATH,
+	JWKS_PATH,
+	SIGN_IN_PATH,
+	SIGN_OUT_PATH,
+	TOKEN_PATH,
+	USERINFO_PATH,
+};
