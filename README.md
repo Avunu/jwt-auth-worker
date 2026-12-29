@@ -1,7 +1,7 @@
 # @avunu/jwt-auth-worker
 
 The email-PIN **OIDC identity-provider** Cloudflare Worker for the
-[`wordpress-jwt-auth`](../) plugin. It authenticates users by emailing a 6-digit PIN (plus a
+[`wordpress-jwt-auth`](https://github.com/Avunu/wordpress-jwt-auth) plugin. It authenticates users by emailing a 6-digit PIN (plus a
 one-click magic link) and hands WordPress a signed OIDC `id_token`; WordPress finds/creates a
 `subscriber` and logs the user in.
 
@@ -112,5 +112,8 @@ node -e "import('jose').then(async j=>{const{privateKey}=await j.generateKeyPair
 
 ## Publishing
 
-Automated: `wordpress-jwt-auth`'s Release Please workflow bumps this package's version and runs
-`npm publish` to GitHub Packages on each release. Nothing to do manually.
+Automated: Release Please keeps a release pull request open on `main`. Merging it bumps the version,
+tags `v{version}` and runs `npm publish` to GitHub Packages.
+
+This package lived in `wordpress-jwt-auth/worker` up to 4.0.2. Its history and tags came with it; the
+tags lost their `jwt-auth-worker-` prefix.

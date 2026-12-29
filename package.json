@@ -1,12 +1,11 @@
 {
 	"name": "@avunu/jwt-auth-worker",
 	"version": "4.0.2",
-	"description": "Email-PIN OIDC identity-provider Cloudflare Worker for the wordpress-jwt-auth plugin. Consumed by thin per-client wrappers.",
+	"description": "Email-PIN OIDC identity-provider Cloudflare Worker. Consumed by thin per-client wrappers.",
 	"license": "MIT",
 	"repository": {
 		"type": "git",
-		"url": "git+https://github.com/Avunu/wordpress-jwt-auth.git",
-		"directory": "worker"
+		"url": "git+https://github.com/Avunu/jwt-auth-worker.git"
 	},
 	"files": [
 		"dist"
