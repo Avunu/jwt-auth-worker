@@ -1,134 +1,180 @@
 {
 	"$schema": "./node_modules/oxlint/configuration_schema.json",
-	// All categories at error; "nursery" stays off (unstable rules). Every "off"
-	// below carries its justification. Mirrors the jx-platform / cloudflare-email
-	// baseline, adapted for a server-side Cloudflare Worker library (no React/DOM).
+	// Every category is an error, "nursery" included, and every rule that needs types runs too.
+	// The stance is to fix the code, not this file. A rule is only off when obeying it is impossible:
+	// another rule here, TypeScript, or the Workers platform demands the opposite. Each says which.
 	"categories": {
 		"correctness": "error",
-		"nursery": "off",
+		"nursery": "error",
 		"pedantic": "error",
 		"perf": "error",
 		"restriction": "error",
 		"style": "error",
 		"suspicious": "error"
 	},
-	"ignorePatterns": ["dist", "node_modules", "**/*.map", "**/*.d.ts"],
+	"plugins": ["eslint", "typescript", "unicorn", "oxc", "import", "jsdoc", "promise", "node"],
+	"jsPlugins": ["ai-deslop"],
+	"options": {
+		"denyWarnings": true,
+		"reportUnusedDisableDirectives": "error",
+		"typeAware": true,
+		"typeCheck": true
+	},
+	"ignorePatterns": ["dist"],
+	"rules": {
+		// ─── Off: contradicts another rule that is on ─────────────────────────────
+		// import/no-default-export is the one of the three that is enforced.
+		"import/no-named-export": "off",
+		"import/prefer-default-export": "off",
+		// typescript/promise-function-async wants `async` on every function that returns a promise,
+		// also where there is nothing to await. typescript/require-await understands that; this doesn't.
+		"eslint/require-await": "off",
+		// unicorn/prefer-ternary asks for the ternaries this forbids.
+		"eslint/no-ternary": "off",
+		// unicorn/no-null bans the only alternative.
+		"eslint/no-undefined": "off",
+		// typescript/prefer-optional-chain and eslint/prefer-object-spread ask for both.
+		"oxc/no-optional-chaining": "off",
+		"oxc/no-rest-spread-properties": "off",
+		// unicorn/prefer-top-level-await asks for it. Nothing here is loaded with `require`.
+		"node/no-top-level-await": "off",
+
+		// ─── Off: impossible on this platform ─────────────────────────────────────
+		// Every Workers API is asynchronous.
+		"oxc/no-async-await": "off",
+		// TypeScript checks this, and knows the Workers and browser globals this rule doesn't.
+		"eslint/no-undef": "off",
+
+		// ─── Off: the answer is in the TypeScript signature ───────────────────────
+		// A second copy of a type in a comment can only drift from the one that is checked.
+		"jsdoc/require-param-type": "off",
+		"jsdoc/require-returns-type": "off",
+
+		// ─── On, with the option that fits this code ──────────────────────────────
+		"eslint/func-style": ["error", "declaration", { "allowArrowFunctions": true }],
+		"eslint/no-console": ["error", { "allow": ["error"] }],
+		// `import type` next to `import` is what typescript/consistent-type-imports produces.
+		"eslint/no-duplicate-imports": ["error", { "allowSeparateTypeImports": true }],
+		"eslint/no-magic-numbers": ["error", { "enforceConst": true, "ignore": [0, 1] }],
+		// Functions are hoisted, so a file can start with what it is for.
+		"eslint/no-use-before-define": ["error", { "functions": false }],
+		"eslint/no-void": ["error", { "allowAsStatement": true }],
+		// Platform types are mutable by design, and so are the browser in the tests and the options
+		// Better Auth and Bun publish. Everything declared here has to be readonly.
+		"typescript/prefer-readonly-parameter-types": [
+			"error",
+			{
+				"allow": [
+					{
+						"from": "lib",
+						"name": [
+							"Element",
+							"FormData",
+							"HTMLElement",
+							"HTMLFormElement",
+							"Promise",
+							"Request",
+							"RequestInit",
+							"Response"
+						]
+					},
+					{
+						"from": "package",
+						"name": [
+							"D1Database",
+							"DurableObjectNamespace",
+							"RateLimit",
+							"Request",
+							"Response",
+							"SendEmail"
+						],
+						"package": "@cloudflare/workers-types"
+					},
+					{ "from": "package", "name": "BuildConfig", "package": "bun-types" },
+					{ "from": "file", "name": ["AuthOptionsInput", "Browser", "Provider", "Page", "Pending"] }
+				],
+				"ignoreInferredTypes": true,
+				"treatMethodsAsReadonly": true
+			}
+		],
+		"eslint/one-var": ["error", "never"],
+		"eslint/sort-imports": [
+			"error",
+			{ "ignoreCase": true, "memberSyntaxSortOrder": ["none", "all", "multiple", "single"] }
+		],
+
+		// ─── ai-deslop: all of it ─────────────────────────────────────────────────
+		"deslop/no-array-filter-map": "error",
+		"deslop/no-call-only-assertions": "error",
+		"deslop/no-chained-type-assertions": "error",
+		"deslop/no-conditional-empty-object-spread": "error",
+		"deslop/no-duplicate-consts": "error",
+		"deslop/no-duplicate-types": "error",
+		"deslop/no-known-value-widening": "error",
+		"deslop/no-module-mocking": "error",
+		"deslop/no-object-parameters": "error",
+		"deslop/no-pass-through-type-alias": "error",
+		"deslop/no-poor-substring-tests": "error",
+		"deslop/no-reduce-accumulator-copy": "error",
+		"deslop/no-reflect-apply": "error",
+		"deslop/no-reflect-get": "error",
+		"deslop/no-renamed-imports": "error",
+		"deslop/no-repeated-expect-call": "error",
+		"deslop/no-runtime-typeof": "error",
+		"deslop/no-shape-in-symbol-names": "error",
+		"deslop/no-unknown-parameters": "error",
+		"deslop/no-unknown-returns": "error",
+		"deslop/no-unknown-type-aliases": "error",
+		"deslop/no-unsafe-dictionary-type": "error",
+		"deslop/no-widen-then-assert": "error",
+		"deslop/require-safety-comment-for-type-assertion": "error"
+	},
 	"overrides": [
 		{
-			// The package entry's default export IS the public Worker fetch handler.
-			"files": ["src/index.ts"],
+			// Bun's test API is Jest's.
+			"files": ["test/**"],
+			"plugins": [
+				"eslint",
+				"typescript",
+				"unicorn",
+				"oxc",
+				"import",
+				"jsdoc",
+				"promise",
+				"node",
+				"jest"
+			],
 			"rules": {
-				"import/no-default-export": "off"
+				// A literal in a test is the example. Naming it would only hide what is being tested.
+				"eslint/no-magic-numbers": "off",
+				// `describe` groups any number of tests in one function.
+				"eslint/max-lines-per-function": "off",
+				// People and attackers do things in order, and so do these tests.
+				"eslint/no-await-in-loop": "off",
+				// Assigned in `beforeAll`, because starting the provider is asynchronous.
+				"eslint/init-declarations": "off"
 			}
 		},
 		{
-			// Vitest config files must be a default export.
-			"files": ["vitest.config.ts", "vitest.integration.config.ts"],
+			// These run on Bun, never in a Worker.
+			"files": ["scripts/**", "test/**"],
+			"rules": { "import/no-nodejs-modules": "off" }
+		},
+		{
+			// Declaring somebody else's modules is not a module, and has to mirror what they contain.
+			"files": ["**/*.d.ts"],
 			"rules": {
-				"import/no-default-export": "off"
+				"eslint/max-classes-per-file": "off",
+				"eslint/no-unused-private-class-members": "off",
+				"import/group-exports": "off",
+				"import/unambiguous": "off",
+				"promise/prefer-await-to-callbacks": "off"
 			}
 		},
 		{
-			// Constant-time comparison genuinely requires bitwise XOR/OR; that is the
-			// whole point of the routine (avoid short-circuit timing side-channels).
-			"files": ["src/lib/util.ts"],
-			"rules": {
-				"no-bitwise": "off"
-			}
+			// Workers and commitlint both look for a default export.
+			"files": ["test/worker/index.ts", "commitlint.config.ts"],
+			"rules": { "import/no-default-export": "off" }
 		}
-	],
-	"plugins": ["import", "unicorn", "oxc", "typescript"],
-	"rules": {
-		// ─── Configured (enabled with options) ────────────────────────────────
-		// `== null` is the deliberate null-or-undefined check; all else strict.
-		"eqeqeq": ["error", "always", { "null": "ignore" }],
-		"eslint/no-empty": ["error", { "allowEmptyCatch": true }],
-		"eslint/no-empty-function": ["error", { "allow": ["arrowFunctions"] }],
-		"eslint/no-plusplus": ["error", { "allowForLoopAfterthoughts": true }],
-		"eslint/no-use-before-define": ["error", { "functions": false, "variables": false }],
-		// `void promise` is the explicit fire-and-forget marker.
-		"eslint/no-void": ["error", { "allowAsStatement": true }],
-		"max-classes-per-file": ["error", 2],
-		"new-cap": ["error", { "capIsNew": false }],
-		// Members are implicitly public; only private/protected must be explicit.
-		"typescript/explicit-member-accessibility": ["error", { "accessibility": "no-public" }],
-
-		// ─── Off: platform/domain conflicts ───────────────────────────────────
-		// null is a wire/storage value throughout (DO records, JSON responses).
-		"unicorn/no-null": "off",
-		"no-underscore-dangle": "off",
-
-		// ─── Off: actively harmful to this codebase ───────────────────────────
-		// Its autofix uppercases the first word of every *continuation* line of a
-		// wrapped prose comment, which is how src/lib/jwt.ts ended up asserting
-		// "the signing key is identical for every request / Of a given deployment".
-		// Comments here are wrapped sentences, not sentence-per-line.
-		"capitalized-comments": "off",
-		// Demands `const a = 1, b = 2` for every consecutive declaration in a scope.
-		// One binding per statement is the style of every file here, and merging
-		// them would obscure which values depend on which.
-		"one-var": "off",
-
-		// ─── Off: redundant with the TypeScript compiler ──────────────────────
-		// tsc strict owns undefined-identifier checking (lint has no type info).
-		"eslint/no-undef": "off",
-		// Inference-first; tsc strict validates every boundary.
-		"typescript/explicit-function-return-type": "off",
-		"typescript/explicit-module-boundary-types": "off",
-
-		// ─── Off: TypeScript idiom ────────────────────────────────────────────
-		"eslint/no-undefined": "off",
-
-		// ─── Off: contradicts an enabled rule or the formatter ────────────────
-		"eslint/no-eq-null": "off",
-		"import/prefer-default-export": "off",
-		"import/no-named-export": "off",
-		"no-duplicate-imports": "off",
-		"unicorn/number-literal-case": "off",
-
-		// ─── Off: deliberate architecture ─────────────────────────────────────
-		"no-await-in-loop": "off",
-		"eslint/require-await": "off",
-		"import/no-relative-parent-imports": "off",
-		"no-console": "off",
-		"unicorn/consistent-function-scoping": "off",
-		"unicorn/prefer-global-this": "off",
-		// A zod schema and its inferred type deliberately share a name
-		// (`const Tenant = z.object(...)` + `type Tenant = z.infer<typeof Tenant>`).
-		// The core rule can't tell a type from a value; tsc catches real redeclarations.
-		"no-redeclare": "off",
-
-		// ─── Off: style preferences that fight convention ─────────────────────
-		"func-style": "off",
-		"id-length": "off",
-		"complexity": "off",
-		"max-depth": "off",
-		"max-lines": "off",
-		"max-lines-per-function": "off",
-		"max-params": "off",
-		"max-statements": "off",
-		// Status codes, sizes, TTLs, and byte lengths read fine inline next to their use.
-		"no-magic-numbers": "off",
-		"no-continue": "off",
-		"no-inline-comments": "off",
-		"no-negated-condition": "off",
-		"unicorn/no-negated-condition": "off",
-		"no-nested-ternary": "off",
-		"unicorn/no-nested-ternary": "off",
-		"no-ternary": "off",
-		"init-declarations": "off",
-		"sort-keys": "off",
-		"sort-imports": "off",
-		"import/exports-last": "off",
-		"import/group-exports": "off",
-		"import/max-dependencies": "off",
-		"unicorn/import-style": "off",
-		"eslint/prefer-named-capture-group": "off",
-		"eslint/require-unicode-regexp": "off",
-
-		// ─── Off: ES-downlevel restrictions (irrelevant on modern targets) ─────
-		"oxc/no-async-await": "off",
-		"oxc/no-optional-chaining": "off",
-		"oxc/no-rest-spread-properties": "off"
-	}
+	]
 }

@@ -22,16 +22,12 @@ jobs:
           token: ${{ secrets.GITHUB_TOKEN }}
       - uses: actions/checkout@v7.0.1
         if: ${{ steps.release.outputs.release_created }}
-      - uses: actions/setup-node@v7.2.0
+      - uses: ./.github/actions/setup-bun
         if: ${{ steps.release.outputs.release_created }}
-        with:
-          node-version: 22
-          registry-url: https://npm.pkg.github.com
-          scope: "@avunu"
       - name: Publish @avunu/jwt-auth-worker
         if: ${{ steps.release.outputs.release_created }}
         env:
           NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          npm ci
-          npm publish
+          echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> .npmrc
+          bun publish

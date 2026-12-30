@@ -1,119 +1,152 @@
 # @avunu/jwt-auth-worker
 
-The email-PIN **OIDC identity-provider** Cloudflare Worker for the
-[`wordpress-jwt-auth`](https://github.com/Avunu/wordpress-jwt-auth) plugin. It authenticates users by emailing a 6-digit PIN (plus a
-one-click magic link) and hands WordPress a signed OIDC `id_token`; WordPress finds/creates a
-`subscriber` and logs the user in.
+Sign-in for a fleet of websites, on Cloudflare Workers. People enter their email address, receive a
+6-digit code, and are signed in at the site they came from. Sites talk to it with OpenID Connect, so
+it works with the [`wordpress-jwt-auth`](https://github.com/Avunu/wordpress-jwt-auth) plugin, with
+Frappe's Social Login Key, and with any other OIDC client.
 
-This package is the **reusable core**. It is published to GitHub Packages and consumed by thin
-wrappers in a private fleet repo. **Deployment lives in the fleet repo, not here.**
+[Better Auth](https://better-auth.com) does the protocol, the sessions, the keys and the codes. This
+package adds the tenant list, the pages, the email, Turnstile and the per-address lockout.
 
-## Multi-tenant
+This is the reusable part. Deployments live in their own repository.
 
-One deployment serves many WordPress sites from a single issuer. A **tenant** is identified by its
-OIDC `client_id`, which becomes the `aud` claim of the token it receives — and since the plugin
-rejects a mismatched audience, that is what keeps one site's tokens useless at another. Each tenant
-brings its own redirect-URI allowlist, display name, and optional branding; the issuer, signing key,
-Turnstile widget, and From address are shared.
-
-Verifying a PIN also starts an **SSO session**, held in a `UserSession` Durable Object behind a
-host-only cookie on the issuer. Returning to a site the browser has used before signs in silently;
-arriving at a site it has _not_ used shows a "Continue as you@example.com" confirmation first, so an
-unrelated site never gets an account created behind the user's back. `GET /logout` ends that session
-fleet-wide, which is also the way to switch accounts.
-
-A deployment with no `SSO_SESSION` binding simply asks for an email and PIN every time, so a
-single-site wrapper can adopt this version without a Durable Object migration.
-
-## What it exports
+## Deploy
 
 ```ts
-import { createAuthWorker, LoginFlow, UserSession } from "@avunu/jwt-auth-worker";
+import { createAuthWorker } from "@avunu/jwt-auth-worker";
 import tenants from "./tenants.json";
 
-export { LoginFlow, UserSession }; // Durable Objects — must be re-exported from the entry
+export { LoginGuard } from "@avunu/jwt-auth-worker";
 export default createAuthWorker({ tenants });
 ```
 
-The default export is the same handler with no static tenants, reading everything from `env`.
-
-The wrapper's `wrangler.jsonc` supplies the Durable Objects (`LOGIN_FLOW` → `LoginFlow`,
-`SSO_SESSION` → `UserSession`, each with a `new_sqlite_classes` migration), the `EMAIL` send
-binding, optional rate-limit bindings, and the provider config (`ISSUER`, `FROM_EMAIL`, `FROM_NAME`,
-`TURNSTILE_SITE_KEY` as vars; `SIGNING_KEY`, `TURNSTILE_SECRET_KEY` as secrets). Optional:
-`SESSION_IDLE_DAYS` (14), `SESSION_ABSOLUTE_DAYS` (90).
-
-### Tenant shape
-
 ```jsonc
 {
-	"clientId": "example-site", // = the site's JWT_AUTH_CLIENT_ID, and its `aud`
-	"displayName": "Example Site", // shown on the sign-in pages and in the email
-	"redirectUris": ["https://example.org/?jwt_auth_callback=1"], // exact-match allowlist
-	"postLogoutRedirectUris": [], // optional extra post-logout origins
-	"replyToEmail": "info@example.org", // optional
-	"logoUrl": "https://example.org/logo.svg", // optional
-	"accentColor": "#2563eb", // optional
-	"sso": true, // optional; false = always demand a fresh PIN
+	"compatibility_flags": ["nodejs_compat"],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "auth",
+			"database_id": "…",
+			"migrations_dir": "node_modules/@avunu/jwt-auth-worker/migrations",
+		},
+	],
+	"durable_objects": { "bindings": [{ "name": "LOGIN_GUARD", "class_name": "LoginGuard" }] },
+	"migrations": [{ "tag": "v1", "new_sqlite_classes": ["LoginGuard"] }],
+	"ratelimits": [
+		{ "name": "RL_EMAIL", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
+		{ "name": "RL_IP", "namespace_id": "1002", "simple": { "limit": 30, "period": 60 } },
+	],
+	"send_email": [{ "name": "EMAIL" }],
 }
 ```
 
-Tenants may arrive three ways, in order of precedence: passed to `createAuthWorker()` (preferred —
-no size limit, reviewable in git), a `TENANTS` JSON var, or the pre-fleet `CLIENT_ID` +
-`ALLOWED_REDIRECT_URIS` pair, which is still honoured so existing single-site Workers keep running.
-A duplicate `clientId`, or one redirect URI claimed by two tenants, fails the whole config rather
-than silently letting one win.
+Every binding is required. Run `wrangler d1 migrations apply DB --remote` before each deployment.
 
-## Design
+| Setting                 | Kind     | Meaning                                                           |
+| ----------------------- | -------- | ----------------------------------------------------------------- |
+| `ISSUER`                | variable | Public address of the worker, such as `https://auth.example.com`  |
+| `FROM_EMAIL`            | variable | Sender of every code                                              |
+| `TURNSTILE_SITE_KEY`    | variable | Turnstile widget                                                  |
+| `TURNSTILE_SECRET_KEY`  | secret   | Turnstile widget                                                  |
+| `AUTH_SECRET`           | secret   | 32 characters or more, for example from `openssl rand -base64 32` |
+| `SESSION_IDLE_DAYS`     | variable | Days without a visit after which a session ends. 14 unless set    |
+| `SESSION_ABSOLUTE_DAYS` | variable | Days after which a session ends regardless. 90 unless set         |
 
-- Standard OIDC `authorization_code` + PKCE; the signed JWT never appears in a URL.
-- One `LoginFlow` Durable Object per attempt: atomic 5-try PIN cap, single-use `flowId.secret`
-  authorization code (strongly-consistent `/token` read), alarm cleanup — all inside WordPress's
-  fixed 600 s state window. `/token` additionally proves the code was minted for the client
-  presenting it.
-- One `UserSession` Durable Object per signed-in browser: rolling idle window, hard absolute cap,
-  and a record of which tenants the browser has actually used.
-- RS256 signing; the public JWKS is derived at runtime from the `SIGNING_KEY` secret.
-- Scanner-safe magic link (`GET /magic` renders a confirm page; `POST /magic` consumes).
-- Turnstile on the email-send step; native rate-limit bindings keyed on the email address and the
-  client IP.
-- Cookies use the `__Host-` prefix; the login pages ship a CSP, `no-store`, and `no-referrer`.
+`AUTH_SECRET` encrypts the signing keys, which the worker creates itself and keeps in D1. Changing it
+makes them unreadable and signs everybody out.
 
-## Routes
+## Tenants
 
-`GET /.well-known/openid-configuration`, `GET /.well-known/jwks.json`, `GET|POST /authorize`,
-`GET|POST /magic`, `POST /token`, `GET /logout`.
-
-`GET /authorize` accepts `prompt=login` to force a fresh email + PIN despite a live SSO session.
-
-## Develop & test
-
-```bash
-npm install
-npm run types                 # generate worker-configuration.d.ts (dev only)
-cp .dev.vars.example .dev.vars   # fill in a dev SIGNING_KEY (see below) + Turnstile test keys
-npm run dev                   # wrangler dev
-
-npm run check                 # format + lint + typecheck
-npm test                      # unit (Node) + HTTP/DO integration (workerd)
-npm run build                 # emit dist/ (what gets published)
+```jsonc
+{
+	"clientId": "example-site", // the `aud` of its tokens, which keeps one site's tokens useless at another
+	"displayName": "Example Site", // shown on the pages and in the email
+	"redirectUris": ["https://example.org/?jwt_auth_callback=1"], // matched exactly, public https only
+	"postLogoutRedirectUris": [], // more addresses whose origin people may return to after signing out
+	"replyToEmail": "info@example.org",
+	"logoUrl": "https://example.org/logo.svg",
+	"accentColor": "#2563eb",
+	"sso": true, // false asks for a new code at every sign-in
+	"pkce": true, // false only for a client that cannot send PKCE, which then needs a secret
+	"clientSecretHash": "…", // for a client with a secret
+}
 ```
 
-The integration suite runs the real router in workerd against a three-tenant fixture fleet and a
-signing key generated per run. Most of its assertions are negative: one tenant's `client_id` cannot
-be paired with another's `redirect_uri`, a code minted for one tenant cannot be redeemed by another,
-and an SSO session never signs in silently at a site it has not been confirmed for.
+Only the first three are required. The list is the only authority: a site removed from it is refused
+from the next deployment on. An invalid list, an unknown setting, or two tenants sharing a client id or
+callback fails the deployment.
 
-Generate a dev/prod RS256 key with the fleet repo's `gen-keys` script, or inline:
+### A Frappe site
+
+Frappe sends a secret and no PKCE. Make a secret and its hash, put the hash in the tenant and the secret
+in Frappe:
 
 ```bash
-node -e "import('jose').then(async j=>{const{privateKey}=await j.generateKeyPair('RS256',{modulusLength:2048,extractable:true});console.log(await j.exportPKCS8(privateKey))})"
+secret=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')
+echo "secret: $secret"
+echo "clientSecretHash: $(printf %s "$secret" | openssl dgst -sha256 -binary | base64 | tr '+/' '-_' | tr -d '=')"
 ```
 
-## Publishing
+```jsonc
+{
+	"clientId": "erp",
+	"clientSecretHash": "…",
+	"displayName": "ERP",
+	"pkce": false,
+	"redirectUris": [
+		"https://erp.example.org/api/method/frappe.integrations.oauth2_logins.custom/avunu",
+	],
+}
+```
 
-Automated: Release Please keeps a release pull request open on `main`. Merging it bumps the version,
-tags `v{version}` and runs `npm publish` to GitHub Packages.
+In the Social Login Key, use `/oauth2/authorize`, `/oauth2/token` and `/oauth2/userinfo` under the
+issuer as base URL, `{"response_type": "code", "scope": "openid email profile"}` as auth URL data, and
+`sub` as the user ID property.
 
-This package lived in `wordpress-jwt-auth/worker` up to 4.0.2. Its history and tags came with it; the
-tags lost their `jwt-auth-worker-` prefix.
+## How it protects people
+
+- A code works for 5 minutes, for 5 guesses, once, and only on the page that asked for it. Guesses are
+  counted before they are checked, so sending many at once gains nothing.
+- More than 10 wrong guesses at one address lock it for 1, then 5, 30 and 60 minutes, whatever number of
+  codes or browsers they came from. Signing in, or a quiet hour, clears the count.
+- Codes, access tokens and client secrets are stored as hashes.
+- A session is used silently only at sites the person has signed in to before. A new site asks first.
+- The cookie is `__Host-`, `HttpOnly` and `Lax`. Forms are accepted from the worker's own pages only.
+- Of Better Auth's routes, only the ones OIDC needs can be reached.
+
+Asking for a new code replaces the previous one. Somebody who passes Turnstile can therefore make a code
+that is on its way to another person useless, up to the limits above, but cannot use it.
+
+## Moving from version 4
+
+Version 5 is a rebuild. There is no automatic migration, and sessions do not carry over.
+
+- `LoginFlow`, `UserSession` and `SIGNING_KEY` are gone. `DB` and `AUTH_SECRET` are new, and
+  `LOGIN_GUARD`, `RL_EMAIL` and `RL_IP` are no longer optional.
+- Tenants are passed to `createAuthWorker()` only. The `TENANTS`, `CLIENT_ID` and
+  `ALLOWED_REDIRECT_URIS` variables are gone. Version 4 tenant files work unchanged.
+- Emails no longer carry a link.
+- The `sub` of every person changes. The WordPress plugin and Frappe both match the existing account by
+  its verified address and store the new one.
+- The endpoints moved, and the WordPress plugin caches their addresses for 24 hours. Replacing version 4
+  **on the same address** breaks sign-in at each site until that cache expires or is cleared (the
+  `jwt_auth_disc_*` transient). Use a new address, or clear it at every site.
+
+## Develop
+
+Bun does everything: packages, builds and tests. The version is pinned in `.bun-version`.
+
+```bash
+bun install
+bun run check           # formatting, lint, types and migrations
+bun run test:coverage   # unit and page tests, and the real bundle in the Workers runtime
+bun run build           # dist/, which is what gets published
+cp .dev.vars.example .dev.vars && bun run dev
+```
+
+Lint has every oxlint category on, `nursery` included. `.oxlintrc.json` gives the reason for each rule
+that is off. After upgrading Better Auth, `bun run schema` writes the next migration if it needs one.
+
+Commits follow [Conventional Commits](https://www.conventionalcommits.org). Release Please turns them
+into a release pull request, and merging that publishes to GitHub Packages.

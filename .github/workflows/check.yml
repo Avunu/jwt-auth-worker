@@ -14,12 +14,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v7.2.0
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run check
-      - run: npm test
-      - run: npm run build
+      - uses: ./.github/actions/setup-bun
+      - if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: bunx --no -- commitlint --from "$BASE" --to "$HEAD"
+      - run: bun run check
+      - run: bun run test:coverage
+      - run: bun run build
+      - run: bun run deploy:check

@@ -1,0 +1,11 @@
+[install]
+exact = true
+
+[test]
+root = "test"
+coverageReporter = ["text"]
+coverageSkipTestFiles = true
+# Code that only runs in the Workers runtime is covered by test/integration, which coverage cannot
+# see. What is listed in the report is what Bun ran itself, and that has to be covered.
+coveragePathIgnorePatterns = ["scripts/**", "test/**"]
+coverageThreshold = { functions = 1.0, lines = 0.95 }
