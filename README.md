@@ -41,7 +41,8 @@ export default createAuthWorker({ tenants });
 }
 ```
 
-Every binding is required. Run `wrangler d1 migrations apply DB --remote` before each deployment.
+Every binding is required. Rate limit namespaces are shared by the whole Cloudflare account, so give each
+deployment its own `namespace_id`s. Run `wrangler d1 migrations apply DB --remote` before each deployment.
 
 | Setting                 | Kind     | Meaning                                                           |
 | ----------------------- | -------- | ----------------------------------------------------------------- |

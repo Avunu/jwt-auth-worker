@@ -140,7 +140,9 @@ async function startProvider(options: ProviderOptions = {}): Promise<Provider> {
 		database,
 		dispose: async () => server.dispose(),
 		emails,
-		fetch: async (target, init) => fetch(`${origin}${target}`, { redirect: "manual", ...init }),
+		// Never reuses a connection: on a slow machine the server may just be closing an idle one.
+		fetch: async (target, init) =>
+			fetch(`${origin}${target}`, { keepalive: false, redirect: "manual", ...init }),
 	};
 }
 

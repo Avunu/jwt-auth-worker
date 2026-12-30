@@ -103,7 +103,10 @@
 			{ "ignoreCase": true, "memberSyntaxSortOrder": ["none", "all", "multiple", "single"] }
 		],
 
-		// ─── ai-deslop: all of it ─────────────────────────────────────────────────
+		// ─── ai-deslop: every rule it exports, opt-in ones included ───────────────
+		// Not listed: canonical-class-names needs a Tailwind stylesheet and there is none here, and
+		// no-constant-substring-tests is a second name for no-poor-substring-tests.
+		"deslop/max-boolean-conditions": "error",
 		"deslop/no-array-filter-map": "error",
 		"deslop/no-call-only-assertions": "error",
 		"deslop/no-chained-type-assertions": "error",
@@ -113,13 +116,29 @@
 		"deslop/no-known-value-widening": "error",
 		"deslop/no-module-mocking": "error",
 		"deslop/no-object-parameters": "error",
+		"deslop/no-pass-through-schema": "error",
 		"deslop/no-pass-through-type-alias": "error",
 		"deslop/no-poor-substring-tests": "error",
 		"deslop/no-reduce-accumulator-copy": "error",
+		"deslop/no-reexports-outside-entrypoints": [
+			"error",
+			{ "entrypoints": ["src/index.ts", "test/worker/index.ts"] }
+		],
 		"deslop/no-reflect-apply": "error",
 		"deslop/no-reflect-get": "error",
 		"deslop/no-renamed-imports": "error",
 		"deslop/no-repeated-expect-call": "error",
+		"deslop/no-restricted-syntax": [
+			"error",
+			{
+				"selector": "NewExpression[callee.name='Map'][arguments.length=0]:not([typeArguments])",
+				"message": "Bare new Map() infers Map<any, any>. Provide entries so types can be inferred."
+			},
+			{
+				"selector": "NewExpression[callee.name='Set'][arguments.length=0]:not([typeArguments])",
+				"message": "Bare new Set() infers Set<unknown>. Name the element type."
+			}
+		],
 		"deslop/no-runtime-typeof": "error",
 		"deslop/no-shape-in-symbol-names": "error",
 		"deslop/no-unknown-parameters": "error",
@@ -127,6 +146,7 @@
 		"deslop/no-unknown-type-aliases": "error",
 		"deslop/no-unsafe-dictionary-type": "error",
 		"deslop/no-widen-then-assert": "error",
+		"deslop/prefer-literal-union": "error",
 		"deslop/require-safety-comment-for-type-assertion": "error"
 	},
 	"overrides": [
