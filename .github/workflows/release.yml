@@ -1,33 +1,46 @@
 name: Release
 
 # Release Please keeps a release PR from Conventional Commits on main. Merging it tags v{version}
-# and publishes the package to GitHub Packages.
+# and publishes the package to npm.
 on:
   push:
     branches: [main]
 
-permissions:
-  contents: write
-  pull-requests: write
-  packages: write
+permissions: {}
 
 jobs:
   release:
     runs-on: [self-hosted, nixos]
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
     steps:
       - name: Release Please
         id: release
         uses: googleapis/release-please-action@v5.0.4
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+
+  publish:
+    needs: release
+    if: ${{ needs.release.outputs.created }}
+    # npm trusts this workflow by name, so there is no token to keep. It does so on GitHub's own
+    # runners only.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
       - uses: actions/checkout@v7.0.1
-        if: ${{ steps.release.outputs.release_created }}
+        with:
+          ref: ${{ needs.release.outputs.tag }}
+          persist-credentials: false
       - uses: ./.github/actions/setup-bun
-        if: ${{ steps.release.outputs.release_created }}
-      - name: Publish @avunu/jwt-auth-worker
-        if: ${{ steps.release.outputs.release_created }}
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> .npmrc
-          bun publish
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm publish

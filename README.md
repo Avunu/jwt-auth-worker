@@ -154,4 +154,4 @@ Lint has every oxlint category on, `nursery` included. `.oxlintrc.json` gives th
 that is off. After upgrading Better Auth, `bun run schema` writes the next migration if it needs one.
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org). Release Please turns them
-into a release pull request, and merging that publishes to GitHub Packages.
+into a release pull request, and merging that publishes to npm.
