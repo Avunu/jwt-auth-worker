@@ -23,6 +23,10 @@ jobs:
           HEAD: ${{ github.event.pull_request.head.sha }}
         run: bunx --no -- commitlint --from "$BASE" --to "$HEAD"
       - run: bun run check
+      # Every test writes to throwaway databases, which wait for the disk some fifty times each. On a
+      # busy runner that alone takes longer than a test may. So they are kept in memory.
       - run: bun run test:coverage
+        env:
+          TMPDIR: /dev/shm
       - run: bun run build
       - run: bun run deploy:check
