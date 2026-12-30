@@ -61,4 +61,17 @@ function alreadySignedIn(tenant: Tenant): Screen {
 	});
 }
 
-export { alreadySignedIn, expired, locked, unrecognised };
+/**
+ * An emailed link was opened in a browser that did not ask for it, or no longer works. Which of the
+ * two is unknown, and neither is the site.
+ *
+ * @returns The page.
+ */
+function linkElsewhere(): Screen {
+	return messageScreen({
+		text: "This link only works for 5 minutes, in the browser you started signing in with. Go back there and enter the 6-digit code from the same email, or start again to get a new one.",
+		title: "Enter your code instead",
+	});
+}
+
+export { alreadySignedIn, expired, linkElsewhere, locked, unrecognised };

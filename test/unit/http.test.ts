@@ -3,6 +3,7 @@ import {
 	isOwnForm,
 	isScripted,
 	mergeCookies,
+	readCookie,
 	readCookies,
 	readForm,
 	redirect,
@@ -20,6 +21,12 @@ function request(headers: Readonly<Record<string, string>>): Request {
 
 test("readCookies puts a header split by HTTP/2 back together", () => {
 	expect(readCookies(request({ Cookie: "a=1; b=2, c=3" }))).toBe("a=1; b=2; c=3");
+});
+
+test("readCookie finds a cookie by its whole name", () => {
+	const visit = request({ Cookie: "my-link=1; link=a=b; link2=3" });
+	expect(readCookie(visit, "link")).toBe("a=b");
+	expect(readCookie(visit, "other")).toBeUndefined();
 });
 
 test("mergeCookies lets new cookies win and keeps values with an equals sign", () => {

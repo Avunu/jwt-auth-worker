@@ -1,14 +1,13 @@
 import { CONTINUE_PATH, ERROR_PATH, JWKS_PATH, SIGN_IN_PATH } from "./paths.ts";
+import { DAY_SECONDS, PIN_SECONDS } from "./time.ts";
 import { emailOTP, jwt } from "better-auth/plugins";
 import type { Tenant, TenantRegistry } from "./tenant.ts";
 import type { BetterAuthOptions } from "better-auth";
 import type { ClientDiscovery } from "@better-auth/oauth-provider";
-import { DAY_SECONDS } from "./time.ts";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import type { Settings } from "./settings.ts";
 
 const DISCOVERY_ID = "tenants";
-const PIN_SECONDS = 300;
 const PIN_ATTEMPTS = 5;
 const PAGE_SECONDS = 600;
 const CODE_SECONDS = 120;

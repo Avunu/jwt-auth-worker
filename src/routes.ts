@@ -4,6 +4,7 @@ import {
 	DISCOVERY_PATH,
 	ERROR_PATH,
 	JWKS_PATH,
+	LINK_PATH,
 	SIGN_IN_PATH,
 	SIGN_OUT_PATH,
 	TOKEN_PATH,
@@ -14,6 +15,7 @@ import { handleSignInForm, handleSignInPage } from "./sign-in.ts";
 import { discoveryDocument } from "./discovery.ts";
 import { handleAuthorize } from "./authorize.ts";
 import { handleSignOut } from "./sign-out.ts";
+import { openLink } from "./open-link.ts";
 import { respond } from "./pages.ts";
 import type { Runtime } from "./runtime.ts";
 import { unrecognised } from "./messages.ts";
@@ -39,6 +41,7 @@ const ROUTES: ReadonlyMap<string, Handler> = new Map([
 	[`GET ${DISCOVERY_PATH}`, showDiscovery],
 	[`GET ${ERROR_PATH}`, showError],
 	[`GET ${JWKS_PATH}`, toEngine],
+	[`GET ${LINK_PATH}`, openLink],
 	[`GET ${SIGN_IN_PATH}`, handleSignInPage],
 	[`POST ${SIGN_IN_PATH}`, handleSignInForm],
 	[`GET ${SIGN_OUT_PATH}`, handleSignOut],

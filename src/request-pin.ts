@@ -2,8 +2,10 @@ import { askForEmail, guardFor } from "./sign-in-step.ts";
 import { clientIp, sha256Hex, withinLimit } from "./http.ts";
 import type { Problem, Submission } from "./sign-in-step.ts";
 import { locked } from "./messages.ts";
+import type { PendingSignIn } from "./link.ts";
 import { pinScreen } from "./pages.ts";
 import type { Screen } from "./pages.ts";
+import { sealLink } from "./link.ts";
 import { sendPinEmail } from "./email.ts";
 import { STATUS } from "./status.ts";
 import { verifyTurnstile } from "./turnstile.ts";
@@ -58,18 +60,26 @@ async function findProblem(
  * Creates a code and emails it.
  *
  * @param submission - The submitted form.
- * @param address - The email address.
- * @returns Whether it was sent.
+ * @param destination - The email address, and the page the code is for.
+ * @returns The cookie that makes the emailed link work, or nothing when no email was sent.
  */
-async function sendPin(submission: Submission, address: string): Promise<boolean> {
+async function sendPin(
+	submission: Submission,
+	destination: Pick<PendingSignIn, "challenge" | "email">,
+): Promise<string | undefined> {
 	const { runtime, signed } = submission;
 	try {
-		const pin = await runtime.engine.issuePin(address);
-		await sendPinEmail(runtime.env, address, { pin, tenant: signed.tenant });
-		return true;
+		const pin = await runtime.engine.issuePin(destination.email);
+		const { cookie, url } = await sealLink(runtime.settings, {
+			...destination,
+			pin,
+			query: signed.query,
+		});
+		await sendPinEmail(runtime.env, destination.email, { pin, tenant: signed.tenant, url });
+		return cookie;
 	} catch (error) {
 		console.error("sending a sign-in code failed", error);
-		return false;
+		return undefined;
 	}
 }
 
@@ -88,12 +98,13 @@ async function openAndSend(submission: Submission, address: string): Promise<Scr
 	if (opened.outcome === "locked") {
 		return locked(signed.tenant, opened.minutes);
 	}
-	return (await sendPin(submission, address))
-		? pinScreen({ ...signed, challenge, email: address })
-		: askForEmail(runtime, signed, {
+	const cookie = await sendPin(submission, { challenge, email: address });
+	return cookie === undefined
+		? askForEmail(runtime, signed, {
 				error: "We couldn't send the email right now. Please try again.",
 				status: STATUS.badGateway,
-			});
+			})
+		: pinScreen({ ...signed, challenge, cookie, email: address });
 }
 
 /**

@@ -84,12 +84,11 @@ describe("entering a code", () => {
 		expect(cookie).toMatch(/; Path=\/; HttpOnly; Secure; SameSite=Lax$/u);
 	});
 
-	test("emails the code in the site's name, without a link", async () => {
+	test("emails the code in the site's name", async () => {
 		await new Browser(provider).requestPin("mail@people.test");
 		const email = provider.emails.findLast((sent) => sent.to === "mail@people.test");
 		expect(email?.from).toEqual({ email: "login@auth.test", name: "Alpha Site sign-in" });
 		expect(email?.replyTo).toBe("owner@alpha.test");
-		expect(email?.text).not.toContain("http");
 	});
 
 	test("never stores the code in readable form", async () => {
@@ -136,7 +135,7 @@ describe("entering a code", () => {
 		const { page } = await attacker.requestPin("attacker@people.test");
 		const stolen = await attacker.submit(page, { email: "victim@people.test", pin });
 		expect(stolen.status).toBe(401);
-		expect(attacker.cookie).toBe("");
+		expect(attacker.cookie).not.toContain("session_token");
 	});
 
 	test("answers an enhanced form with a card and an address, never a redirect", async () => {
@@ -157,7 +156,7 @@ describe("forged and stale forms", () => {
 		const { page, pin } = await browser.requestPin("csrf@people.test");
 		const forged = await browser.submit(page, { pin }, { "Sec-Fetch-Site": "cross-site" });
 		expect(forged.status).toBe(410);
-		expect(browser.cookie).toBe("");
+		expect(browser.cookie).not.toContain("session_token");
 	});
 
 	test("refuses a request whose signature does not match", async () => {
@@ -168,7 +167,7 @@ describe("forged and stale forms", () => {
 		query.set("redirect_uri", BETA_CALLBACK);
 		const tampered = await browser.submit(page, { pin, query: query.toString() });
 		expect(tampered.leftFor).toBeUndefined();
-		expect(browser.cookie).toBe("");
+		expect(browser.cookie).not.toContain("session_token");
 	});
 
 	test("refuses a page that has been open too long", async () => {

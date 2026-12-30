@@ -138,7 +138,7 @@ describe("signing out", () => {
 			const page = await browser.open(signOutPath(target));
 			expect(page.leftFor).toBeUndefined();
 			expect(page.html).toContain("signed out");
-			expect(browser.cookie).toBe("");
+			expect(browser.cookie).not.toContain("session_token");
 		},
 	);
 });
