@@ -19,6 +19,21 @@ function readCookies(request: Request): string {
 }
 
 /**
+ * Reads one cookie.
+ *
+ * @param request - The visitor's request.
+ * @param name - The cookie's name.
+ * @returns Its value, or nothing.
+ */
+function readCookie(request: Request, name: string): string | undefined {
+	return readCookies(request)
+		.split(";")
+		.map((pair) => pair.trim())
+		.find((pair) => pair.startsWith(`${name}=`))
+		?.slice(name.length + 1);
+}
+
+/**
  * Puts the cookies a response sets on top of the ones the browser sent.
  *
  * @param sent - Cookie header the browser sent.
@@ -75,14 +90,17 @@ function isOwnForm(request: Request, issuer: string): boolean {
 }
 
 /**
- * Tells whether a script, rather than a person following a link, asked for a page. Browsers that
- * send no fetch metadata count as people.
+ * Tells whether a script or a preloading browser, rather than a person following a link, asked for
+ * a page. Browsers that send no fetch metadata count as people.
  *
  * @param request - The visitor's request.
  * @returns Whether to ignore the request.
  */
 function isScripted(request: Request): boolean {
-	return (request.headers.get("Sec-Fetch-Mode") ?? "navigate") !== "navigate";
+	return (
+		(request.headers.get("Sec-Fetch-Mode") ?? "navigate") !== "navigate" ||
+		request.headers.has("Sec-Purpose")
+	);
 }
 
 /** Text fields of a submitted form. */
@@ -166,6 +184,7 @@ export {
 	isOwnForm,
 	isScripted,
 	mergeCookies,
+	readCookie,
 	readCookies,
 	readForm,
 	redirect,

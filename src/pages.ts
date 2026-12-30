@@ -1,10 +1,9 @@
 import { CONTINUE_PATH, SIGN_IN_PATH } from "./paths.ts";
+import { DEFAULT_ACCENT, escapeHtml } from "./html.ts";
 import { PARTIAL_HEADER, sha256Base64 } from "./http.ts";
-import { escapeHtml } from "./html.ts";
 import { STATUS } from "./status.ts";
 import type { Tenant } from "./tenant.ts";
 
-const DEFAULT_ACCENT = "#2563eb";
 const TURNSTILE_ORIGIN = "https://challenges.cloudflare.com";
 const TURNSTILE_SCRIPT = `${TURNSTILE_ORIGIN}/turnstile/v0/api.js?render=explicit&onload=authTurnstileReady`;
 
@@ -29,6 +28,8 @@ button[disabled]{opacity:.6;cursor:default}
 /** One screen: the card an enhanced form swaps in, and what a whole page needs around it. */
 interface Screen {
 	readonly body: string;
+	/** Set-Cookie header to send along. */
+	readonly cookie?: string | undefined;
 	readonly status?: number | undefined;
 	readonly tenant?: Tenant | undefined;
 	readonly title: string;
@@ -87,12 +88,16 @@ ${hidden("step", "request")}${hidden("query", query)}
  * @returns The page.
  */
 function pinScreen(
-	step: SignInStep & { readonly challenge: string; readonly email: string },
+	step: SignInStep & {
+		readonly challenge: string;
+		readonly cookie?: string;
+		readonly email: string;
+	},
 ): Screen {
-	const { challenge, email, error, query, status, tenant } = step;
+	const { challenge, cookie, email, error, query, status, tenant } = step;
 	return {
 		body: `<h1>Enter your code</h1>
-<p class="sub">We emailed a 6-digit code to ${escapeHtml(email)}</p>
+<p class="sub">We emailed a 6-digit code to ${escapeHtml(email)}. Enter it here, or open the link from that email in this browser.</p>
 ${errorBox(error)}
 <form method="post" action="${SIGN_IN_PATH}" autocomplete="off">
 ${hidden("step", "verify")}${hidden("query", query)}${hidden("email", email)}${hidden("challenge", challenge)}
@@ -101,6 +106,7 @@ ${hidden("step", "verify")}${hidden("query", query)}${hidden("email", email)}${h
 <button type="submit">Sign in</button>
 </form>
 ${otherAddress(query)}`,
+		cookie,
 		status,
 		tenant,
 		title: "Enter your code",
@@ -206,7 +212,7 @@ async function contentSecurityPolicy(): Promise<string> {
  */
 async function respond(request: Request, screen: Screen): Promise<Response> {
 	const partial = request.headers.has(PARTIAL_HEADER);
-	return new Response(partial ? renderCard(screen) : renderPage(screen), {
+	const response = new Response(partial ? renderCard(screen) : renderPage(screen), {
 		headers: {
 			// Not `no-store`, which would also drop the page from the back/forward cache while its owner
 			// Is away reading their email.
@@ -219,6 +225,10 @@ async function respond(request: Request, screen: Screen): Promise<Response> {
 		},
 		status: screen.status ?? STATUS.ok,
 	});
+	if (screen.cookie !== undefined) {
+		response.headers.set("Set-Cookie", screen.cookie);
+	}
+	return response;
 }
 
 export type { Screen, SignInStep };

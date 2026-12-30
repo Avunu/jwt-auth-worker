@@ -1,3 +1,6 @@
+/** Colour of buttons at a site that names none. */
+const DEFAULT_ACCENT = "#2563eb";
+
 /**
  * Escapes a text for use in HTML content and quoted attributes.
  *
@@ -13,4 +16,4 @@ function escapeHtml(text: string): string {
 		.replaceAll("'", "&#39;");
 }
 
-export { escapeHtml };
+export { DEFAULT_ACCENT, escapeHtml };

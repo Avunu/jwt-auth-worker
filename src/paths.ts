@@ -8,6 +8,8 @@ const DISCOVERY_PATH = "/.well-known/openid-configuration";
 const ERROR_PATH = "/error";
 /** Public signing keys. */
 const JWKS_PATH = "/.well-known/jwks.json";
+/** Where the link in an email leads. */
+const LINK_PATH = "/link";
 /** Page that asks for an address, then for the emailed code. */
 const SIGN_IN_PATH = "/sign-in";
 /** Where a site sends people to sign out. */
@@ -23,6 +25,7 @@ export {
 	DISCOVERY_PATH,
 	ERROR_PATH,
 	JWKS_PATH,
+	LINK_PATH,
 	SIGN_IN_PATH,
 	SIGN_OUT_PATH,
 	TOKEN_PATH,

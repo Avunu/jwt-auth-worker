@@ -59,6 +59,13 @@ async function endPreviousSession(submission: Submission): Promise<void> {
 	}
 }
 
+/**
+ * Checks a complete code, whether it was typed or came with the emailed link.
+ *
+ * @param submission - The sign-in it belongs to.
+ * @param form - The code and what it was sent for.
+ * @returns A redirect to the site, or a page that says what was wrong.
+ */
 async function checkPin(submission: Submission, form: VerifyForm): Promise<Response> {
 	const { request, runtime, signed } = submission;
 	const guard = await guardFor(runtime, form.email);
@@ -90,4 +97,4 @@ async function verifyPin(submission: Submission): Promise<Response> {
 		: checkPin(submission, form);
 }
 
-export { verifyPin };
+export { checkPin, verifyPin };

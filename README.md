@@ -1,7 +1,7 @@
 # @avunu/jwt-auth-worker
 
 Sign-in for a fleet of websites, on Cloudflare Workers. People enter their email address, receive a
-6-digit code, and are signed in at the site they came from. Sites talk to it with OpenID Connect, so
+6-digit code and a link, and are signed in at the site they came from. Sites talk to it with OpenID Connect, so
 it works with the [`wordpress-jwt-auth`](https://github.com/Avunu/wordpress-jwt-auth) plugin, with
 Frappe's Social Login Key, and with any other OIDC client.
 
@@ -111,6 +111,10 @@ issuer as base URL, `{"response_type": "code", "scope": "openid email profile"}`
   counted before they are checked, so sending many at once gains nothing.
 - More than 10 wrong guesses at one address lock it for 1, then 5, 30 and 60 minutes, whatever number of
   codes or browsers they came from. Signing in, or a quiet hour, clears the count.
+- The link in the email signs in with one click, but only in the browser that asked for the code. That
+  browser holds the sign-in in a cookie, encrypted with a token only the email contains. A mail scanner,
+  another device or somebody the email was forwarded to is told to use the code where it was asked for.
+  The link submits the same code, so using either ends both.
 - Codes, access tokens and client secrets are stored as hashes.
 - A session is used silently only at sites the person has signed in to before. A new site asks first.
 - The cookie is `__Host-`, `HttpOnly` and `Lax`. Forms are accepted from the worker's own pages only.
@@ -127,7 +131,7 @@ Version 5 is a rebuild. There is no automatic migration, and sessions do not car
   `LOGIN_GUARD`, `RL_EMAIL` and `RL_IP` are no longer optional.
 - Tenants are passed to `createAuthWorker()` only. The `TENANTS`, `CLIENT_ID` and
   `ALLOWED_REDIRECT_URIS` variables are gone. Version 4 tenant files work unchanged.
-- Emails no longer carry a link.
+- The link in the email needs no confirmation any more, but works only in the browser that asked for it.
 - The `sub` of every person changes. The WordPress plugin and Frappe both match the existing account by
   its verified address and store the new one.
 - The endpoints moved, and the WordPress plugin caches their addresses for 24 hours. Replacing version 4

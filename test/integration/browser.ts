@@ -96,11 +96,13 @@ class Browser {
 	public async requestPin(
 		email: string,
 		params: Readonly<Record<string, string>> = {},
-	): Promise<{ readonly page: Page; readonly pin: string }> {
+	): Promise<{ readonly link: string; readonly page: Page; readonly pin: string }> {
 		const start = await this.authorize(params);
 		const page = await this.submit(start, { "cf-turnstile-response": "token", email });
 		const sent = this.#provider.emails.findLast((message) => message.to === email);
-		return { page, pin: /\d{6}/u.exec(sent?.text ?? "")?.[0] ?? "" };
+		const text = sent?.text ?? "";
+		const link = /https:\S+/u.exec(text)?.[0] ?? `${ISSUER}/no-link-was-sent`;
+		return { link: link.slice(ISSUER.length), page, pin: /\d{6}/u.exec(text)?.[0] ?? "" };
 	}
 
 	#keep(lines: readonly string[]): void {
