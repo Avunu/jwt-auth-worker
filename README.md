@@ -134,9 +134,8 @@ Version 5 is a rebuild. There is no automatic migration, and sessions do not car
 - The link in the email needs no confirmation any more, but works only in the browser that asked for it.
 - The `sub` of every person changes. The WordPress plugin and Frappe both match the existing account by
   its verified address and store the new one.
-- The endpoints moved, and the WordPress plugin caches their addresses for 24 hours. Replacing version 4
-  **on the same address** breaks sign-in at each site until that cache expires or is cleared (the
-  `jwt_auth_disc_*` transient). Use a new address, or clear it at every site.
+- The endpoints moved. `/authorize`, `/token` and `/logout` still work, because the WordPress plugin
+  remembers them for 24 hours. New sites should use the addresses in the discovery document.
 
 ## Develop
 

@@ -96,9 +96,10 @@ class Browser {
 	public async requestPin(
 		email: string,
 		params: Readonly<Record<string, string>> = {},
+		start: string = authorizePath(params),
 	): Promise<{ readonly link: string; readonly page: Page; readonly pin: string }> {
-		const start = await this.authorize(params);
-		const page = await this.submit(start, { "cf-turnstile-response": "token", email });
+		const form = await this.open(start);
+		const page = await this.submit(form, { "cf-turnstile-response": "token", email });
 		const sent = this.#provider.emails.findLast((message) => message.to === email);
 		const text = sent?.text ?? "";
 		const link = /https:\S+/u.exec(text)?.[0] ?? `${ISSUER}/no-link-was-sent`;
@@ -118,8 +119,12 @@ class Browser {
 	}
 
 	// Signs in with an emailed code.
-	public async signIn(email: string, params: Readonly<Record<string, string>> = {}): Promise<Page> {
-		const { page, pin } = await this.requestPin(email, params);
+	public async signIn(
+		email: string,
+		params: Readonly<Record<string, string>> = {},
+		start: string = authorizePath(params),
+	): Promise<Page> {
+		const { page, pin } = await this.requestPin(email, params, start);
 		return this.submit(page, { pin });
 	}
 }
@@ -141,13 +146,9 @@ function authorizePath(params: Readonly<Record<string, string>> = {}): string {
 	return `/oauth2/authorize?${query.toString()}`;
 }
 
-// Redeems a code the way the WordPress plugin does.
-async function redeem(
-	provider: Provider,
-	page: Page,
-	params: Readonly<Record<string, string>> = {},
-): Promise<Response> {
-	return provider.fetch("/oauth2/token", {
+// What the WordPress plugin sends to redeem a code.
+function redemption(page: Page, params: Readonly<Record<string, string>> = {}): RequestInit {
+	return {
 		body: new URLSearchParams({
 			client_id: "alpha",
 			code: page.leftFor?.searchParams.get("code") ?? "",
@@ -157,9 +158,18 @@ async function redeem(
 			...params,
 		}),
 		method: "POST",
-	});
+	};
+}
+
+// Redeems a code the way the WordPress plugin does.
+async function redeem(
+	provider: Provider,
+	page: Page,
+	params: Readonly<Record<string, string>> = {},
+): Promise<Response> {
+	return provider.fetch("/oauth2/token", redemption(page, params));
 }
 
 export type { Page };
 
-export { Browser, authorizePath, redeem };
+export { Browser, authorizePath, redeem, redemption };
