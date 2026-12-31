@@ -9,6 +9,9 @@ import {
 	SIGN_OUT_PATH,
 	TOKEN_PATH,
 	USERINFO_PATH,
+	VERSION_4_AUTHORIZE_PATH,
+	VERSION_4_SIGN_OUT_PATH,
+	VERSION_4_TOKEN_PATH,
 } from "./paths.ts";
 import { handleContinueForm, handleContinuePage } from "./continue.ts";
 import { handleSignInForm, handleSignInPage } from "./sign-in.ts";
@@ -29,6 +32,9 @@ const showError: Handler = async (request) => respond(request, unrecognised());
 
 const toEngine: Handler = async (request, runtime) => runtime.engine.dispatch(request);
 
+const toTokenEndpoint: Handler = async (request, runtime) =>
+	runtime.engine.dispatch(new Request(new URL(TOKEN_PATH, request.url), request));
+
 /**
  * Every route there is, by method and path. Better Auth has many more, for managing users and
  * clients among other things. None of them can be reached unless it is listed here.
@@ -47,6 +53,10 @@ const ROUTES: ReadonlyMap<string, Handler> = new Map([
 	[`GET ${SIGN_OUT_PATH}`, handleSignOut],
 	[`POST ${TOKEN_PATH}`, toEngine],
 	[`GET ${USERINFO_PATH}`, toEngine],
+	[`GET ${VERSION_4_AUTHORIZE_PATH}`, handleAuthorize],
+	[`HEAD ${VERSION_4_AUTHORIZE_PATH}`, handleAuthorize],
+	[`GET ${VERSION_4_SIGN_OUT_PATH}`, handleSignOut],
+	[`POST ${VERSION_4_TOKEN_PATH}`, toTokenEndpoint],
 ]);
 
 export type { Handler };

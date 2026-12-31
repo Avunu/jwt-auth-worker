@@ -18,6 +18,10 @@ const SIGN_OUT_PATH = "/oauth2/end-session";
 const TOKEN_PATH = "/oauth2/token";
 /** Returns the signed-in person's claims for an access token. */
 const USERINFO_PATH = "/oauth2/userinfo";
+/** Version 4's addresses. The WordPress plugin remembers them for a day after an upgrade. */
+const VERSION_4_AUTHORIZE_PATH = "/authorize";
+const VERSION_4_SIGN_OUT_PATH = "/logout";
+const VERSION_4_TOKEN_PATH = "/token";
 
 export {
 	AUTHORIZE_PATH,
@@ -30,4 +34,7 @@ export {
 	SIGN_OUT_PATH,
 	TOKEN_PATH,
 	USERINFO_PATH,
+	VERSION_4_AUTHORIZE_PATH,
+	VERSION_4_SIGN_OUT_PATH,
+	VERSION_4_TOKEN_PATH,
 };
