@@ -1,5 +1,26 @@
 # Changelog
 
+## [5.0.0](https://github.com/Avunu/jwt-auth-worker/compare/v4.0.2...v5.0.0) (2026-12-31)
+
+
+### ⚠ BREAKING CHANGES
+
+* endpoints, bindings, secrets and the subject of every user change, and the link in the email is gone. See "Moving from version 4" in the README.
+
+### Features
+
+* keep answering at version 4's addresses ([#9](https://github.com/Avunu/jwt-auth-worker/issues/9)) ([5a4d875](https://github.com/Avunu/jwt-auth-worker/commit/5a4d8753aa7723660258f09adaffd8d5df5f9f5d))
+* rebuild the provider on Better Auth ([6dfb238](https://github.com/Avunu/jwt-auth-worker/commit/6dfb238bb9bb41e49a34dadd081898945a6f0089))
+* sign in with one click from the email ([#6](https://github.com/Avunu/jwt-auth-worker/issues/6)) ([312555a](https://github.com/Avunu/jwt-auth-worker/commit/312555a24324c6fccdad9763d84c59d173b9d4ee))
+
+
+### Bug Fixes
+
+* **deps:** bump miniflare ([eace726](https://github.com/Avunu/jwt-auth-worker/commit/eace72627d7486f050d38db66a7514f0708f5216))
+* **deps:** bump miniflare from 5.20260815.0-alpha to 5.20261217.1 in the bun group ([e5c0916](https://github.com/Avunu/jwt-auth-worker/commit/e5c09168d10dcf6075c0f0cb053860e26363691c))
+* **deps:** bump the npm group in /worker with 3 updates ([#193](https://github.com/Avunu/jwt-auth-worker/issues/193)) ([0f56f9e](https://github.com/Avunu/jwt-auth-worker/commit/0f56f9e4cfd4f7baec57ee3e7ad0d9adf242ac9d))
+* **deps:** bump wrangler in /worker in the npm group ([#191](https://github.com/Avunu/jwt-auth-worker/issues/191)) ([e3f445b](https://github.com/Avunu/jwt-auth-worker/commit/e3f445b7d53c79b4264d4400e6a5f054a52b14b3))
+
 ## [4.0.2](https://github.com/Avunu/wordpress-jwt-auth/compare/jwt-auth-worker-v4.0.1...jwt-auth-worker-v4.0.2) (2026-10-09)
 
 
