@@ -1,6 +1,6 @@
 {
 	"name": "@avunu/jwt-auth-worker",
-	"version": "4.0.2",
+	"version": "5.0.0",
 	"description": "OpenID Connect sign-in provider for a fleet of sites, built on Better Auth for Cloudflare Workers.",
 	"license": "MIT",
 	"repository": {
