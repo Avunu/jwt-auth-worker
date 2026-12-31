@@ -39,7 +39,7 @@ jobs:
           ref: ${{ needs.release.outputs.tag }}
           persist-credentials: false
       - uses: ./.github/actions/setup-bun
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
           package-manager-cache: false
