@@ -5,7 +5,7 @@
 
 ### ⚠ BREAKING CHANGES
 
-* endpoints, bindings, secrets and the subject of every user change, and the link in the email is gone. See "Moving from version 4" in the README.
+* bindings, secrets and the subject of every user change, and the link in the email works only in the browser that asked for it. See "Moving from version 4" in the README.
 
 ### Features
 
