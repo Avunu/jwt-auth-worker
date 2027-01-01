@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.1.0](https://github.com/Avunu/jwt-auth-worker/compare/v5.0.0...v5.1.0) (2027-01-01)
+
+
+### Features
+
+* sign in with Google, Microsoft, Facebook and LinkedIn ([#11](https://github.com/Avunu/jwt-auth-worker/issues/11)) ([ca7eb96](https://github.com/Avunu/jwt-auth-worker/commit/ca7eb96e9da2f0e2ee25164a5a653d4a3f8e025b))
+
 ## [5.0.0](https://github.com/Avunu/jwt-auth-worker/compare/v4.0.2...v5.0.0) (2026-12-31)
 
 
