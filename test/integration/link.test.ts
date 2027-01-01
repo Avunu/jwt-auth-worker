@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { Browser, redeem } from "./browser.ts";
+import { ALPHA } from "./fleet.ts";
 import type { Provider } from "./provider.ts";
 import { startProvider } from "./provider.ts";
 
-const ALPHA = "https://alpha.test";
 const ELSEWHERE = "in the browser you started signing in with";
 
 let provider: Provider;

@@ -1,62 +1,41 @@
+import { endPreviousSession, returnToSite } from "./return-to-site.ts";
 import { explainUnchecked, explainWrong, startOver, verifyFormSchema } from "./explain-pin.ts";
-import { mergeCookies, readCookies, redirect } from "./http.ts";
 import { callEngine } from "./runtime.ts";
-import { CONTINUE_PATH } from "./paths.ts";
 import { engineTarget } from "./follow.ts";
 import { guardFor } from "./sign-in-step.ts";
 import { respond } from "./pages.ts";
 import type { Submission } from "./sign-in-step.ts";
+import { unsealIdentity } from "./identity.ts";
 import type { VerifyForm } from "./explain-pin.ts";
 
 /**
- * Sends somebody who just proved their address on to the site.
+ * Remembers the account at a provider whose address the code confirmed. The code is good either
+ * way, so a failure only means being asked again next time.
  *
  * @param submission - The submitted form.
- * @param signedIn - Better Auth's answer to the right code.
- * @returns The redirect.
+ * @param form - The fields it was read into.
  */
-async function returnToSite(submission: Submission, signedIn: Response): Promise<Response> {
+async function rememberIdentity(submission: Submission, form: VerifyForm): Promise<void> {
+	const { engine, settings } = submission.runtime;
+	const identity = await unsealIdentity(settings, form.identity ?? "");
+	// The address can be changed on the page. The code then says nothing about the account.
+	if (identity?.email !== form.email) {
+		return;
+	}
+	try {
+		await engine.linkIdentity(identity);
+	} catch (error) {
+		console.error("linking a confirmed account failed", error);
+	}
+}
+
+async function arrive(submission: Submission, signedIn: Response): Promise<Response> {
 	const { request, runtime } = submission;
-	const cookies = signedIn.headers.getSetCookie();
+	await endPreviousSession(request, runtime);
 	const target = await engineTarget(signedIn, runtime.settings.issuer);
 	return target === undefined
 		? respond(request, startOver(submission))
-		: redirect(request, await agree(submission, signedIn, target), cookies);
-}
-
-/**
- * Entering a PIN on a site's own page is agreement enough to sign in there, so the "Continue as"
- * question Better Auth asks next is answered on the spot.
- *
- * @param submission - The submitted form.
- * @param signedIn - Better Auth's answer to the right code.
- * @param target - Where Better Auth wants to go next.
- * @returns Where to go instead.
- */
-async function agree(submission: Submission, signedIn: Response, target: string): Promise<string> {
-	const { request, runtime } = submission;
-	const { origin, pathname, search } = new URL(target);
-	if (origin !== runtime.settings.issuer || pathname !== CONTINUE_PATH) {
-		return target;
-	}
-	const agreed = await callEngine(runtime, request, {
-		body: { accept: true, oauth_query: search.slice(1) },
-		cookies: mergeCookies(readCookies(request), signedIn),
-		path: "/oauth2/consent",
-	});
-	return (await engineTarget(agreed, runtime.settings.issuer)) ?? target;
-}
-
-/**
- * Ends the session a new one replaces, instead of leaving it to run out.
- *
- * @param submission - The submitted form.
- */
-async function endPreviousSession(submission: Submission): Promise<void> {
-	const { request, runtime } = submission;
-	if ((await runtime.engine.currentEmail(readCookies(request))) !== undefined) {
-		await callEngine(runtime, request, { body: {}, path: "/sign-out" });
-	}
+		: returnToSite({ request, runtime, signedIn, target });
 }
 
 /**
@@ -80,8 +59,8 @@ async function checkPin(submission: Submission, form: VerifyForm): Promise<Respo
 	if (!signedIn.ok) {
 		return respond(request, explainWrong(submission, form, attempt.locksFor));
 	}
-	await Promise.all([guard.succeed(), endPreviousSession(submission)]);
-	return returnToSite(submission, signedIn);
+	await Promise.all([guard.succeed(), rememberIdentity(submission, form)]);
+	return arrive(submission, signedIn);
 }
 
 /**

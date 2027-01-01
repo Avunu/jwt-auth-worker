@@ -50,6 +50,14 @@ test("falls back to an ordinary submission when the request fails", async () => 
 	expect(document.querySelector("button")?.disabled).toBeFalse();
 });
 
+test("leaves no button disabled for somebody who comes back", async () => {
+	network.mockResolvedValue(new Response("", { headers: { "X-Auth-Redirect": "#away" } }));
+	await submit();
+	expect(document.querySelector("button")?.disabled).toBeTrue();
+	globalThis.dispatchEvent(new Event("pageshow"));
+	expect(document.querySelector("button")?.disabled).toBeFalse();
+});
+
 test("draws each Turnstile widget once", () => {
 	const drawn: string[] = [];
 	globalThis.turnstile = {

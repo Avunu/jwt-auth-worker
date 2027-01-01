@@ -17,6 +17,22 @@ test("fills in the session lengths and trims the issuer", () => {
 	});
 });
 
+test("offers only the providers it has both halves of the credentials for", () => {
+	const { providers } = parseSettings({
+		...VARS,
+		GOOGLE_CLIENT_ID: "id",
+		GOOGLE_CLIENT_SECRET: "secret",
+		LINKEDIN_CLIENT_SECRET: "secret",
+		MICROSOFT_CLIENT_ID: "id",
+	});
+	expect(providers.google).toEqual({ clientId: "id", clientSecret: "secret" });
+	expect([providers.facebook, providers.linkedin, providers.microsoft]).toEqual([
+		undefined,
+		undefined,
+		undefined,
+	]);
+});
+
 test.each([
 	["a short secret", { AUTH_SECRET: "short" }],
 	["an issuer without TLS", { ISSUER: "http://auth.test" }],

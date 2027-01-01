@@ -2,6 +2,7 @@ import type { AuthWorkerEnv } from "./env.ts";
 import { createEngine } from "./engine.ts";
 import { parseSettings } from "./settings.ts";
 import { parseTenants } from "./tenant.ts";
+import { PROVIDER_ROUTES } from "./provider-routes.ts";
 import { ROUTES } from "./routes.ts";
 import type { Runtime } from "./runtime.ts";
 import { STATUS } from "./status.ts";
@@ -44,7 +45,8 @@ function createAuthWorker(options: AuthWorkerOptions): ExportedHandler<AuthWorke
 
 	return {
 		fetch: async (request, env): Promise<Response> => {
-			const handler = ROUTES.get(`${request.method} ${new URL(request.url).pathname}`);
+			const route = `${request.method} ${new URL(request.url).pathname}`;
+			const handler = ROUTES.get(route) ?? PROVIDER_ROUTES.get(route);
 			if (handler === undefined) {
 				return new Response("Not found", { status: STATUS.notFound });
 			}

@@ -2,6 +2,8 @@ import { authOptions, authPlugins } from "./auth-options.ts";
 import type { AuthOptionsInput } from "./auth-options.ts";
 import type { AuthWorkerEnv } from "./env.ts";
 import { betterAuth } from "better-auth";
+import { linkIdentity } from "./identity.ts";
+import type { PendingIdentity } from "./identity.ts";
 import type { Settings } from "./settings.ts";
 import type { TenantRegistry } from "./tenant.ts";
 import { waitUntil } from "cloudflare:workers";
@@ -14,6 +16,8 @@ interface AuthEngine {
 	readonly dispatch: (request: Request) => Promise<Response>;
 	/** Creates and stores a PIN for an address, replacing any earlier one. */
 	readonly issuePin: (email: string) => Promise<string>;
+	/** Remembers an account at a provider whose address was just confirmed. */
+	readonly linkIdentity: (identity: PendingIdentity) => Promise<void>;
 }
 
 /**
@@ -47,6 +51,10 @@ function createEngine(env: AuthWorkerEnv, settings: Settings, tenants: TenantReg
 		},
 		dispatch: async (request) => auth.handler(request),
 		issuePin: async (email) => auth.api.createVerificationOTP({ body: { email, type: "sign-in" } }),
+		linkIdentity: async (identity): Promise<void> => {
+			const { internalAdapter } = await auth.$context;
+			await linkIdentity(internalAdapter, identity);
+		},
 	};
 }
 

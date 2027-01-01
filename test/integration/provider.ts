@@ -1,3 +1,4 @@
+import { answerAsProvider, SOCIAL_CREDENTIALS } from "./social.ts";
 // oxlint-disable-next-line deslop/no-renamed-imports -- its own name would shadow the global Response, which this file also uses.
 import { convertV4MiniflareOptions, Miniflare, Response as WorkerResponse } from "miniflare";
 import { ISSUER, TENANTS } from "./fleet.ts";
@@ -56,6 +57,8 @@ interface Provider {
 interface ProviderOptions {
 	/** Requests per minute per address and per IP. High by default, so tests don't meet it. */
 	readonly limit?: number;
+	/** Give the deployment credentials for every outside provider. */
+	readonly social?: boolean;
 	readonly tenants?: typeof TENANTS;
 	/** Answer of the stubbed Turnstile. */
 	readonly turnstile?: boolean;
@@ -76,7 +79,7 @@ function mailbox(receive: (email: SentEmail) => void): Workers[number] {
 }
 
 async function deployment(options: ProviderOptions): Promise<Workers[number]> {
-	const { limit = PLENTY, tenants = TENANTS, turnstile = true } = options;
+	const { limit = PLENTY, social = false, tenants = TENANTS, turnstile = true } = options;
 	const entrypoint = path.join(import.meta.dir, "../worker/index.ts");
 	const contents = await bundleWorker({ entrypoint, externalPackages: false });
 	const simple = { limit, period: 60 as const };
@@ -84,6 +87,7 @@ async function deployment(options: ProviderOptions): Promise<Workers[number]> {
 		...COMPATIBILITY,
 		bindings: {
 			AUTH_SECRET: crypto.randomUUID() + crypto.randomUUID(),
+			...(social ? SOCIAL_CREDENTIALS : undefined),
 			FROM_EMAIL: "login@auth.test",
 			ISSUER,
 			TENANTS: JSON.stringify(tenants),
@@ -94,10 +98,10 @@ async function deployment(options: ProviderOptions): Promise<Workers[number]> {
 		durableObjects: { LOGIN_GUARD: { className: "LoginGuard", useSQLite: true } },
 		modules: [{ contents, path: "index.js", type: "ESModule" }],
 		name: "provider",
-		outboundService: (request) =>
+		outboundService: async (request) =>
 			new URL(request.url).hostname === "challenges.cloudflare.com"
 				? WorkerResponse.json({ success: turnstile })
-				: new WorkerResponse("unexpected request", { status: 502 }),
+				: answerAsProvider(request.url, request),
 		ratelimits: {
 			RL_EMAIL: { namespace_id: "1", simple },
 			RL_IP: { namespace_id: "2", simple },
