@@ -167,7 +167,7 @@ test("replaces the session of whoever was signed in before", async () => {
 });
 
 test("signs in with Microsoft using a certificate instead of a secret", async () => {
-	const certificate = await makeCertificate();
+	const { pem: certificate } = await makeCertificate();
 	const certified = await startProvider({ certificate, social: true });
 	const profile = { email: "cert@outlook.com", name: "C", oid: "m-cert", tid: PERSONAL };
 	const page = await comeBack(new Browser(certified), "microsoft", profile);
