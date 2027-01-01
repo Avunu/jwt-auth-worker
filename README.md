@@ -1,7 +1,8 @@
 # @avunu/jwt-auth-worker
 
 Sign-in for a fleet of websites, on Cloudflare Workers. People enter their email address, receive a
-6-digit code and a link, and are signed in at the site they came from. Sites talk to it with OpenID Connect, so
+6-digit code and a link, and are signed in at the site they came from. A deployment can also offer
+Google, Microsoft, Facebook and LinkedIn. Sites talk to it with OpenID Connect, so
 it works with the [`wordpress-jwt-auth`](https://github.com/Avunu/wordpress-jwt-auth) plugin, with
 Frappe's Social Login Key, and with any other OIDC client.
 
@@ -56,6 +57,43 @@ deployment its own `namespace_id`s. Run `wrangler d1 migrations apply DB --remot
 
 `AUTH_SECRET` encrypts the signing keys, which the worker creates itself and keeps in D1. Changing it
 makes them unreadable and signs everybody out.
+
+## Google, Microsoft, Facebook and LinkedIn
+
+A provider's button appears once the deployment has both halves of its credentials. With one half it stays
+hidden, so they can be added to a running worker in any order.
+
+| Provider  | Variable              | Secret                    | Redirect address to register  |
+| --------- | --------------------- | ------------------------- | ----------------------------- |
+| Google    | `GOOGLE_CLIENT_ID`    | `GOOGLE_CLIENT_SECRET`    | `<ISSUER>/callback/google`    |
+| Microsoft | `MICROSOFT_CLIENT_ID` | `MICROSOFT_CLIENT_SECRET` | `<ISSUER>/callback/microsoft` |
+| Facebook  | `FACEBOOK_CLIENT_ID`  | `FACEBOOK_CLIENT_SECRET`  | `<ISSUER>/callback/facebook`  |
+| LinkedIn  | `LINKEDIN_CLIENT_ID`  | `LINKEDIN_CLIENT_SECRET`  | `<ISSUER>/callback/linkedin`  |
+
+- Google: a web application client. It needs no JavaScript origin.
+- Microsoft: register for accounts in any organisation and personal accounts. A certificate can take the
+  place of the secret, which Microsoft ends after two years at most: see below.
+- Facebook: add Facebook Login, with the `email` and `public_profile` permissions.
+- LinkedIn: add the product "Sign In with LinkedIn using OpenID Connect".
+
+For a certificate at Microsoft, make one and give the worker both parts as the secret
+`MICROSOFT_CERTIFICATE`. Upload only `microsoft.crt` to the app registration:
+
+```bash
+(umask 077; openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=auth.example.com" \
+	-keyout microsoft.key -out microsoft.crt)
+cat microsoft.key microsoft.crt | wrangler secret put MICROSOFT_CERTIFICATE
+```
+
+It wins over `MICROSOFT_CLIENT_SECRET` if both are set. Replace it before it expires: upload the new one,
+change the secret, then remove the old one.
+
+However somebody signs in, the same address is the same person. A provider is believed at once only
+about mailboxes it runs itself: Gmail and Google Workspace, and personal Microsoft accounts at
+`outlook.com`, `hotmail.com`, `live.com` and `msn.com`. Anybody else confirms the address with an
+emailed code the first time, and again after `SESSION_ABSOLUTE_DAYS`. Otherwise the administrator of
+any Microsoft organisation could sign in as anybody, and somebody who lost a company mailbox could keep
+using the sites through an old LinkedIn account.
 
 ## Tenants
 
@@ -115,6 +153,7 @@ issuer as base URL, `{"response_type": "code", "scope": "openid email profile"}`
   browser holds the sign-in in a cookie, encrypted with a token only the email contains. A mail scanner,
   another device or somebody the email was forwarded to is told to use the code where it was asked for.
   The link submits the same code, so using either ends both.
+- A provider's tokens and pictures are not stored, only its id of the account and the person's name.
 - Codes, access tokens and client secrets are stored as hashes.
 - A session is used silently only at sites the person has signed in to before. A new site asks first.
 - The cookie is `__Host-`, `HttpOnly` and `Lax`. Forms are accepted from the worker's own pages only.

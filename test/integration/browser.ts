@@ -35,10 +35,11 @@ function destination(response: Response): URL | undefined {
 /** A browser with a cookie jar that follows redirects for as long as they stay at the provider. */
 class Browser {
 	readonly #cookies = new Map<string, string>();
-	readonly #provider: Provider;
+	/** The provider this browser talks to. */
+	public readonly provider: Provider;
 
 	public constructor(provider: Provider) {
-		this.#provider = provider;
+		this.provider = provider;
 	}
 
 	public get cookie(): string {
@@ -57,7 +58,7 @@ class Browser {
 		const headers = new Headers(init.headers);
 		headers.set("Cookie", this.cookie);
 		headers.set("Sec-Fetch-Mode", headers.get("Sec-Fetch-Mode") ?? "navigate");
-		const response = await this.#provider.fetch(target, { ...init, headers });
+		const response = await this.provider.fetch(target, { ...init, headers });
 		this.#keep(response.headers.getSetCookie());
 		const next = destination(response);
 		if (next?.origin === ISSUER) {
@@ -100,7 +101,7 @@ class Browser {
 	): Promise<{ readonly link: string; readonly page: Page; readonly pin: string }> {
 		const form = await this.open(start);
 		const page = await this.submit(form, { "cf-turnstile-response": "token", email });
-		const sent = this.#provider.emails.findLast((message) => message.to === email);
+		const sent = this.provider.emails.findLast((message) => message.to === email);
 		const text = sent?.text ?? "";
 		const link = /https:\S+/u.exec(text)?.[0] ?? `${ISSUER}/no-link-was-sent`;
 		return { link: link.slice(ISSUER.length), page, pin: /\d{6}/u.exec(text)?.[0] ?? "" };

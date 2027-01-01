@@ -57,6 +57,12 @@ async function submitOrFallBack(form: HTMLFormElement, card: Element): Promise<v
 /** Takes over the forms on this page and draws its Turnstile widgets. */
 function enhance(): void {
 	globalThis.authTurnstileReady = renderWidgets;
+	// Coming back from a provider with the back button restores the page with its button disabled.
+	globalThis.addEventListener("pageshow", () => {
+		for (const button of document.querySelectorAll("button")) {
+			button.removeAttribute("disabled");
+		}
+	});
 	document.addEventListener("submit", (event) => {
 		const card = document.querySelector("#card");
 		const form = event.target;

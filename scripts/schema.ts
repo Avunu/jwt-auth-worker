@@ -31,6 +31,7 @@ const input: AuthOptionsInput = {
 	settings: {
 		fromEmail: "login@example.com",
 		issuer: "https://auth.example.com",
+		providers: {},
 		secret: crypto.randomUUID() + crypto.randomUUID(),
 		sessionAbsoluteSeconds: 1,
 		sessionIdleSeconds: 1,

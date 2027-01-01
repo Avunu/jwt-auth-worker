@@ -1,6 +1,9 @@
-import { CONTINUE_PATH, SIGN_IN_PATH } from "./paths.ts";
+import { CONTINUE_PATH, providerPath, SIGN_IN_PATH } from "./paths.ts";
 import { DEFAULT_ACCENT, escapeHtml } from "./html.ts";
 import { PARTIAL_HEADER, sha256Base64 } from "./http.ts";
+import { PROVIDER_ICONS } from "./icons.ts";
+import { PROVIDER_LABELS } from "./providers.ts";
+import type { ProviderName } from "./providers.ts";
 import { STATUS } from "./status.ts";
 import type { Tenant } from "./tenant.ts";
 
@@ -21,6 +24,10 @@ button{width:100%;padding:12px;font-size:15px;font-weight:600;color:#fff;backgro
 button:hover{filter:brightness(.92)}
 button[disabled]{opacity:.6;cursor:default}
 .other{display:block;margin:12px 0 0;text-align:center;color:var(--accent);font-weight:600;font-size:13px}
+.or{display:flex;align-items:center;gap:12px;margin:20px 0 16px;font-size:13px;color:#666}
+.or::before,.or::after{content:"";flex:1;border-top:1px solid #e4e7ec}
+.provider{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 10px;background:#fff;color:#1a1a1a;border:1px solid #d0d5dd}
+.provider svg{width:18px;height:18px}
 .cf-turnstile{margin:0 0 16px;display:flex;justify-content:center}
 .error{font-size:13px;border-radius:8px;padding:10px 12px;margin:0 0 16px;background:#fef2f2;color:#b91c1c}
 `;
@@ -56,14 +63,33 @@ function otherAddress(query: string): string {
 	return `<a class="other" href="${escapeHtml(`${SIGN_IN_PATH}?${query}`)}">Use a different email address</a>`;
 }
 
+function identityField(identity: string | undefined): string {
+	return identity === undefined ? "" : hidden("identity", identity);
+}
+
+function turnstileWidget(siteKey: string): string {
+	return `<div class="cf-turnstile" data-sitekey="${escapeHtml(siteKey)}"></div>`;
+}
+
+function providerButtons(providers: readonly ProviderName[], query: string): string {
+	const buttons = providers.map(
+		(name) => `<form method="post" action="${providerPath(name)}">${hidden("query", query)}
+<button class="provider" type="submit"><svg viewBox="0 0 24 24" aria-hidden="true">${PROVIDER_ICONS[name]}</svg>Continue with ${PROVIDER_LABELS[name]}</button>
+</form>`,
+	);
+	return buttons.length === 0 ? "" : `<p class="or">or</p>${buttons.join("")}`;
+}
+
 /**
  * Asks for an email address.
  *
  * @param step - What the page is for and carries.
  * @returns The page.
  */
-function emailScreen(step: SignInStep & { readonly siteKey: string }): Screen {
-	const { error, query, siteKey, status, tenant } = step;
+function emailScreen(
+	step: SignInStep & { readonly providers: readonly ProviderName[]; readonly siteKey: string },
+): Screen {
+	const { error, providers, query, siteKey, status, tenant } = step;
 	return {
 		body: `<h1>Sign in</h1>
 <p class="sub">to ${escapeHtml(tenant.displayName)}</p>
@@ -72,12 +98,42 @@ ${errorBox(error)}
 ${hidden("step", "request")}${hidden("query", query)}
 <label for="email">Email address</label>
 <input id="email" name="email" type="email" required autofocus placeholder="you@example.com" autocomplete="email">
-<div class="cf-turnstile" data-sitekey="${escapeHtml(siteKey)}"></div>
+${turnstileWidget(siteKey)}
 <button type="submit">Email me a code</button>
-</form>`,
+</form>
+${providerButtons(providers, query)}`,
 		status,
 		tenant,
 		title: "Sign in",
+	};
+}
+
+/**
+ * Asks to confirm the address of an account at a provider with an emailed code.
+ *
+ * @param step - What the page is for and carries.
+ * @returns The page.
+ */
+function confirmScreen(
+	step: SignInStep & {
+		readonly email: string;
+		readonly identity: string;
+		readonly label: string;
+		readonly siteKey: string;
+	},
+): Screen {
+	const { email, identity, label, query, siteKey, tenant } = step;
+	return {
+		body: `<h1>Confirm your email address</h1>
+<p class="sub">${escapeHtml(label)} says you use ${escapeHtml(email)}. We'll email you a code to make sure it's still yours. After that, ${escapeHtml(label)} is enough to sign in, and we'll only check again once in a while.</p>
+<form method="post" action="${SIGN_IN_PATH}">
+${hidden("step", "request")}${hidden("query", query)}${hidden("email", email)}${identityField(identity)}
+${turnstileWidget(siteKey)}
+<button type="submit">Email me a code</button>
+</form>
+${otherAddress(query)}`,
+		tenant,
+		title: "Confirm your email address",
 	};
 }
 
@@ -92,15 +148,17 @@ function pinScreen(
 		readonly challenge: string;
 		readonly cookie?: string;
 		readonly email: string;
+		/** Sealed account at a provider that the code confirms the address of. */
+		readonly identity?: string | undefined;
 	},
 ): Screen {
-	const { challenge, cookie, email, error, query, status, tenant } = step;
+	const { challenge, cookie, email, error, identity, query, status, tenant } = step;
 	return {
 		body: `<h1>Enter your code</h1>
 <p class="sub">We emailed a 6-digit code to ${escapeHtml(email)}. Enter it here, or open the link from that email in this browser.</p>
 ${errorBox(error)}
 <form method="post" action="${SIGN_IN_PATH}" autocomplete="off">
-${hidden("step", "verify")}${hidden("query", query)}${hidden("email", email)}${hidden("challenge", challenge)}
+${hidden("step", "verify")}${hidden("query", query)}${hidden("email", email)}${hidden("challenge", challenge)}${identityField(identity)}
 <label for="pin">6-digit code</label>
 <input id="pin" name="pin" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autofocus autocomplete="one-time-code" placeholder="000000">
 <button type="submit">Sign in</button>
@@ -233,4 +291,4 @@ async function respond(request: Request, screen: Screen): Promise<Response> {
 
 export type { Screen, SignInStep };
 
-export { continueScreen, emailScreen, messageScreen, pinScreen, respond };
+export { confirmScreen, continueScreen, emailScreen, messageScreen, pinScreen, respond };

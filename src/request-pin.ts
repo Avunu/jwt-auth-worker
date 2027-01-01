@@ -1,6 +1,7 @@
 import { askForEmail, guardFor } from "./sign-in-step.ts";
 import { clientIp, sha256Hex, withinLimit } from "./http.ts";
 import type { Problem, Submission } from "./sign-in-step.ts";
+import { emailSchema } from "./address.ts";
 import { locked } from "./messages.ts";
 import type { PendingSignIn } from "./link.ts";
 import { pinScreen } from "./pages.ts";
@@ -11,18 +12,10 @@ import { STATUS } from "./status.ts";
 import { verifyTurnstile } from "./turnstile.ts";
 import { z } from "zod";
 
-const MAX_EMAIL_LENGTH = 254;
-
-/** An email address, in the one spelling everything else uses. */
-const emailSchema: z.ZodType<string> = z
-	.string()
-	.trim()
-	.toLowerCase()
-	.pipe(z.email().max(MAX_EMAIL_LENGTH));
-
 const formSchema = z.object({
 	"cf-turnstile-response": z.string().min(1),
 	email: emailSchema,
+	identity: z.string().optional(),
 });
 
 type RequestForm = z.infer<typeof formSchema>;
@@ -65,7 +58,7 @@ async function findProblem(
  */
 async function sendPin(
 	submission: Submission,
-	destination: Pick<PendingSignIn, "challenge" | "email">,
+	destination: Omit<PendingSignIn, "pin" | "query">,
 ): Promise<string | undefined> {
 	const { runtime, signed } = submission;
 	try {
@@ -87,24 +80,25 @@ async function sendPin(
  * Emails a code unless the address is locked, and shows where to enter it.
  *
  * @param submission - The submitted form.
- * @param address - The email address.
+ * @param form - The fields it was read into.
  * @returns The page.
  */
-async function openAndSend(submission: Submission, address: string): Promise<Screen> {
+async function openAndSend(submission: Submission, form: RequestForm): Promise<Screen> {
 	const { runtime, signed } = submission;
+	const { email, identity } = form;
 	const challenge = crypto.randomUUID();
-	const guard = await guardFor(runtime, address);
+	const guard = await guardFor(runtime, email);
 	const opened = await guard.open(challenge);
 	if (opened.outcome === "locked") {
 		return locked(signed.tenant, opened.minutes);
 	}
-	const cookie = await sendPin(submission, { challenge, email: address });
+	const cookie = await sendPin(submission, { challenge, email, identity });
 	return cookie === undefined
 		? askForEmail(runtime, signed, {
 				error: "We couldn't send the email right now. Please try again.",
 				status: STATUS.badGateway,
 			})
-		: pinScreen({ ...signed, challenge, cookie, email: address });
+		: pinScreen({ ...signed, challenge, cookie, email, identity });
 }
 
 /**
@@ -123,7 +117,7 @@ async function requestPin(submission: Submission): Promise<Screen> {
 	if (form === undefined || problem !== undefined) {
 		return askForEmail(runtime, signed, problem);
 	}
-	return openAndSend(submission, form.email);
+	return openAndSend(submission, form);
 }
 
-export { emailSchema, requestPin };
+export { requestPin };

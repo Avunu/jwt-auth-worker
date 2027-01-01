@@ -2,6 +2,7 @@ import { isOwnForm, readForm, sha256Hex } from "./http.ts";
 import { emailScreen } from "./pages.ts";
 import type { FormFields } from "./http.ts";
 import type { LoginGuard } from "./login-guard.ts";
+import { PROVIDER_NAMES } from "./providers.ts";
 import { readSignedQuery } from "./signed-query.ts";
 import type { Runtime } from "./runtime.ts";
 import type { Screen } from "./pages.ts";
@@ -57,7 +58,9 @@ async function guardFor(runtime: Runtime, address: string): Promise<DurableObjec
  * @returns The page.
  */
 function askForEmail(runtime: Runtime, signed: SignedQuery, problem?: Problem): Screen {
-	return emailScreen({ ...signed, ...problem, siteKey: runtime.settings.turnstileSiteKey });
+	const { providers, turnstileSiteKey: siteKey } = runtime.settings;
+	const offered = PROVIDER_NAMES.filter((name) => providers[name] !== undefined);
+	return emailScreen({ ...signed, ...problem, providers: offered, siteKey });
 }
 
 export type { Problem, Submission };

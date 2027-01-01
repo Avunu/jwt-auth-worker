@@ -1,9 +1,11 @@
 import { CONTINUE_PATH, ERROR_PATH, JWKS_PATH, SIGN_IN_PATH } from "./paths.ts";
 import { DAY_SECONDS, PIN_SECONDS } from "./time.ts";
 import { emailOTP, jwt } from "better-auth/plugins";
+import { PROVIDER_NAMES, socialProviders } from "./providers.ts";
 import type { Tenant, TenantRegistry } from "./tenant.ts";
 import type { BetterAuthOptions } from "better-auth";
 import type { ClientDiscovery } from "@better-auth/oauth-provider";
+import { identityGate } from "./identity.ts";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import type { Settings } from "./settings.ts";
 
@@ -13,6 +15,30 @@ const PAGE_SECONDS = 600;
 const CODE_SECONDS = 120;
 const TOKEN_SECONDS = 300;
 const RSA_BITS = 2048;
+/**
+ * Keeps what a provider sends along out of the database. Nothing here acts for people at a provider
+ * or shows their picture.
+ */
+const DATABASE_HOOKS = {
+	account: {
+		create: {
+			before: async (): Promise<{
+				readonly data: Readonly<Record<"accessToken" | "idToken" | "refreshToken", undefined>>;
+			}> => {
+				await Promise.resolve();
+				return { data: { accessToken: undefined, idToken: undefined, refreshToken: undefined } };
+			},
+		},
+	},
+	user: {
+		create: {
+			before: async (): Promise<{ readonly data: { readonly image: undefined } }> => {
+				await Promise.resolve();
+				return { data: { image: undefined } };
+			},
+		},
+	},
+};
 
 /** What the Better Auth options are built from. */
 interface AuthOptionsInput {
@@ -140,8 +166,11 @@ function authPlugins(input: AuthOptionsInput): AuthPlugins {
 function authOptions(input: AuthOptionsInput): Omit<BetterAuthOptions, "plugins"> {
 	const { database, settings, waitUntil } = input;
 	return {
-		// An address is only ever proven by a PIN. Nothing else may attach itself to an account.
-		account: { accountLinking: { enabled: false } },
+		account: {
+			// Naming every provider only lets their accounts reach the gate below, which is what decides.
+			accountLinking: { enabled: true, trustedProviders: [...PROVIDER_NAMES] },
+			updateAccountOnSignIn: false,
+		},
 		advanced: {
 			backgroundTasks: { handler: waitUntil },
 			// `__Host-` makes browsers refuse a cookie set by a sibling subdomain. It has to come first,
@@ -154,14 +183,17 @@ function authOptions(input: AuthOptionsInput): Omit<BetterAuthOptions, "plugins"
 		basePath: "/",
 		baseURL: settings.issuer,
 		database,
+		databaseHooks: DATABASE_HOOKS,
 		logger: { level: "warn" },
 		onAPIError: { errorURL: `${settings.issuer}${ERROR_PATH}` },
 		// The worker has its own limits, which survive across isolates. This one is per isolate.
 		rateLimit: { enabled: false },
 		secret: settings.secret,
 		session: { expiresIn: settings.sessionIdleSeconds, updateAge: DAY_SECONDS },
+		socialProviders: socialProviders(settings.providers),
 		telemetry: { enabled: false },
 		trustedOrigins: [settings.issuer],
+		user: { validateUserInfo: identityGate(settings) },
 	};
 }
 

@@ -14,6 +14,8 @@ interface PendingSignIn {
 	/** Identifies the page the code was sent for. */
 	readonly challenge: string;
 	readonly email: string;
+	/** Sealed account at a provider that the code confirms the address of. */
+	readonly identity?: string | undefined;
 	readonly pin: string;
 	/** Better Auth's signed copy of the site's request. */
 	readonly query: string;
@@ -30,6 +32,7 @@ interface SealedLink {
 const pendingSchema: z.ZodType<PendingSignIn> = z.object({
 	challenge: z.string(),
 	email: z.string(),
+	identity: z.string().optional(),
 	pin: z.string(),
 	query: z.string(),
 });

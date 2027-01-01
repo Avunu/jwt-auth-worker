@@ -1,7 +1,7 @@
 import { alreadySignedIn, locked } from "./messages.ts";
 import { askForEmail } from "./sign-in-step.ts";
 import type { AttemptResult } from "./guard-state.ts";
-import { emailSchema } from "./request-pin.ts";
+import { emailSchema } from "./address.ts";
 import { pinScreen } from "./pages.ts";
 import { readCookies } from "./http.ts";
 import type { Screen } from "./pages.ts";
@@ -14,12 +14,15 @@ interface VerifyForm {
 	/** Identifies the page the code was sent for. */
 	readonly challenge: string;
 	readonly email: string;
+	/** Sealed account at a provider that the code confirms the address of. */
+	readonly identity?: string | undefined;
 	readonly pin: string;
 }
 
 const verifyFormSchema: z.ZodType<VerifyForm> = z.object({
 	challenge: z.uuid(),
 	email: emailSchema,
+	identity: z.string().optional(),
 	pin: z.string().regex(/^\d{6}$/u),
 });
 
@@ -75,6 +78,7 @@ function explainWrong(submission: Submission, form: VerifyForm, locksFor: number
 				challenge: form.challenge,
 				email: form.email,
 				error: "That code is incorrect or has expired. Please try again.",
+				identity: form.identity,
 				status: STATUS.unauthorized,
 			});
 }

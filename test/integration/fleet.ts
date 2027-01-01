@@ -3,6 +3,8 @@ import type { TenantInput } from "#src/tenant.ts";
 /** Origin of the provider under test. */
 const ISSUER = "https://auth.test";
 
+/** Origin of Alpha, where its sign-ins end. */
+const ALPHA = "https://alpha.test";
 const ALPHA_CALLBACK = "https://alpha.test/?jwt_auth_callback=1";
 const BETA_CALLBACK = "https://beta.test/?jwt_auth_callback=1";
 const FRAPPE_CALLBACK =
@@ -38,6 +40,7 @@ const CODE_VERIFIER = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
 const CODE_CHALLENGE = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
 
 export {
+	ALPHA,
 	ALPHA_CALLBACK,
 	BETA_CALLBACK,
 	CODE_CHALLENGE,
