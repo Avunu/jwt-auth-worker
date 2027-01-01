@@ -55,6 +55,8 @@ interface Provider {
 
 /** What a test may change about the deployment. */
 interface ProviderOptions {
+	/** Certificate to sign in at Microsoft with, instead of a secret. */
+	readonly certificate?: string;
 	/** Requests per minute per address and per IP. High by default, so tests don't meet it. */
 	readonly limit?: number;
 	/** Give the deployment credentials for every outside provider. */
@@ -79,7 +81,13 @@ function mailbox(receive: (email: SentEmail) => void): Workers[number] {
 }
 
 async function deployment(options: ProviderOptions): Promise<Workers[number]> {
-	const { limit = PLENTY, social = false, tenants = TENANTS, turnstile = true } = options;
+	const {
+		certificate,
+		limit = PLENTY,
+		social = false,
+		tenants = TENANTS,
+		turnstile = true,
+	} = options;
 	const entrypoint = path.join(import.meta.dir, "../worker/index.ts");
 	const contents = await bundleWorker({ entrypoint, externalPackages: false });
 	const simple = { limit, period: 60 as const };
@@ -88,6 +96,7 @@ async function deployment(options: ProviderOptions): Promise<Workers[number]> {
 		bindings: {
 			AUTH_SECRET: crypto.randomUUID() + crypto.randomUUID(),
 			...(social ? SOCIAL_CREDENTIALS : undefined),
+			...(certificate !== undefined && { MICROSOFT_CERTIFICATE: certificate }),
 			FROM_EMAIL: "login@auth.test",
 			ISSUER,
 			TENANTS: JSON.stringify(tenants),

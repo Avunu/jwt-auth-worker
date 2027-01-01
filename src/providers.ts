@@ -1,5 +1,8 @@
 import type { BetterAuthOptions } from "better-auth";
+import { certificateAssertion } from "./certificate.ts";
+import type { ClientCertificate } from "./certificate.ts";
 import { emailSchema } from "./address.ts";
+import type { MicrosoftOptions } from "better-auth/social-providers";
 import { z } from "zod";
 
 /** Every outside provider people can sign in with, in the order of the buttons. */
@@ -21,8 +24,19 @@ interface ProviderCredentials {
 	readonly clientSecret: string;
 }
 
+/** What Microsoft issued, which can be a certificate instead of a secret. */
+interface CertificateCredentials {
+	readonly certificate: ClientCertificate;
+	readonly clientId: string;
+}
+
 /** The providers a deployment has credentials for. */
-type Providers = Readonly<Partial<Record<ProviderName, ProviderCredentials | undefined>>>;
+interface Providers {
+	readonly facebook?: ProviderCredentials | undefined;
+	readonly google?: ProviderCredentials | undefined;
+	readonly linkedin?: ProviderCredentials | undefined;
+	readonly microsoft?: CertificateCredentials | ProviderCredentials | undefined;
+}
 
 /** What a provider says about somebody. */
 interface ProviderClaim {
@@ -120,6 +134,19 @@ function mapper(provider: ProviderName): ProfileMapper {
 /** Providers to send people to, asking them which account to use. */
 const CHOOSE_ACCOUNT = { prompt: "select_account" } as const;
 
+type MicrosoftClient = Pick<MicrosoftOptions, "clientAssertion" | "clientId" | "clientSecret">;
+
+function microsoftClient(
+	credentials: CertificateCredentials | ProviderCredentials,
+): MicrosoftClient {
+	return "certificate" in credentials
+		? {
+				clientAssertion: certificateAssertion(credentials.certificate),
+				clientId: credentials.clientId,
+			}
+		: credentials;
+}
+
 /**
  * Configures the providers a deployment has credentials for.
  *
@@ -134,7 +161,7 @@ function socialProviders(providers: Providers): NonNullable<BetterAuthOptions["s
 		...(linkedin && { linkedin: { ...linkedin, ...mapper("linkedin") } }),
 		...(microsoft && {
 			microsoft: {
-				...microsoft,
+				...microsoftClient(microsoft),
 				...mapper("microsoft"),
 				...CHOOSE_ACCOUNT,
 				// The default scopes also ask for access to the account while its owner is away.
@@ -146,6 +173,6 @@ function socialProviders(providers: Providers): NonNullable<BetterAuthOptions["s
 	};
 }
 
-export type { ProviderClaim, ProviderName, Providers };
+export type { ProviderClaim, ProviderCredentials, ProviderName, Providers };
 
 export { PROVIDER_LABELS, PROVIDER_NAMES, readClaim, socialProviders };

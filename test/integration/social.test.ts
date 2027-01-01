@@ -4,6 +4,7 @@ import { codeFor, PERSONAL } from "./social.ts";
 import { ALPHA } from "./fleet.ts";
 import { Browser } from "./browser.ts";
 import { DAY_MS } from "#src/time.ts";
+import { makeCertificate } from "#test/certificate.ts";
 import type { Provider } from "./provider.ts";
 import { startProvider } from "./provider.ts";
 
@@ -163,4 +164,13 @@ test("replaces the session of whoever was signed in before", async () => {
 	browser.cookie = old;
 	const silent = await browser.authorize({ prompt: "none" });
 	expect(silent.leftFor?.searchParams.get("error")).toBe("login_required");
+});
+
+test("signs in with Microsoft using a certificate instead of a secret", async () => {
+	const certificate = await makeCertificate();
+	const certified = await startProvider({ certificate, social: true });
+	const profile = { email: "cert@outlook.com", name: "C", oid: "m-cert", tid: PERSONAL };
+	const page = await comeBack(new Browser(certified), "microsoft", profile);
+	expect(page.leftFor?.origin).toBe(ALPHA);
+	await certified.dispose();
 });

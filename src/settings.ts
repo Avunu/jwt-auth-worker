@@ -1,5 +1,6 @@
-import type { ProviderName, Providers } from "./providers.ts";
+import type { ProviderCredentials, Providers } from "./providers.ts";
 import { DAY_SECONDS } from "./time.ts";
+import { readCertificate } from "./certificate.ts";
 import { z } from "zod";
 
 const MAX_SESSION_DAYS = 365;
@@ -20,6 +21,8 @@ interface SettingsVars {
 	readonly ISSUER: string;
 	readonly LINKEDIN_CLIENT_ID?: string;
 	readonly LINKEDIN_CLIENT_SECRET?: string;
+	/** Private key and certificate in PEM, used instead of a client secret. */
+	readonly MICROSOFT_CERTIFICATE?: string;
 	readonly MICROSOFT_CLIENT_ID?: string;
 	readonly MICROSOFT_CLIENT_SECRET?: string;
 	/** Longest a session may last however active it is, in days. Defaults to 90. */
@@ -64,10 +67,27 @@ const days = z.coerce
 function credentials(
 	clientId: string | undefined,
 	clientSecret: string | undefined,
-): Providers[ProviderName] {
+): ProviderCredentials | undefined {
 	return clientId === undefined || clientSecret === undefined
 		? undefined
 		: { clientId, clientSecret };
+}
+
+/**
+ * Pairs up a client id with the certificate that stands in for its secret.
+ *
+ * @param clientId - The client id, if set.
+ * @param pem - Private key and certificate, if set.
+ * @returns The credentials, or nothing unless both are set and complete.
+ */
+function certificateCredentials(
+	clientId: string | undefined,
+	pem: string | undefined,
+): Providers["microsoft"] {
+	const certificate = readCertificate(pem ?? "");
+	return clientId === undefined || certificate === undefined
+		? undefined
+		: { certificate, clientId };
 }
 
 const credential = z.string().min(1).optional();
@@ -85,6 +105,7 @@ const settingsSchema = z
 			.refine((value) => new URL(value).pathname === "/", "must be an origin without a path"),
 		LINKEDIN_CLIENT_ID: credential,
 		LINKEDIN_CLIENT_SECRET: credential,
+		MICROSOFT_CERTIFICATE: credential,
 		MICROSOFT_CLIENT_ID: credential,
 		MICROSOFT_CLIENT_SECRET: credential,
 		SESSION_ABSOLUTE_DAYS: days.prefault("90"),
@@ -99,7 +120,9 @@ const settingsSchema = z
 			facebook: credentials(vars.FACEBOOK_CLIENT_ID, vars.FACEBOOK_CLIENT_SECRET),
 			google: credentials(vars.GOOGLE_CLIENT_ID, vars.GOOGLE_CLIENT_SECRET),
 			linkedin: credentials(vars.LINKEDIN_CLIENT_ID, vars.LINKEDIN_CLIENT_SECRET),
-			microsoft: credentials(vars.MICROSOFT_CLIENT_ID, vars.MICROSOFT_CLIENT_SECRET),
+			microsoft:
+				certificateCredentials(vars.MICROSOFT_CLIENT_ID, vars.MICROSOFT_CERTIFICATE) ??
+				credentials(vars.MICROSOFT_CLIENT_ID, vars.MICROSOFT_CLIENT_SECRET),
 		},
 		secret: vars.AUTH_SECRET,
 		sessionAbsoluteSeconds: vars.SESSION_ABSOLUTE_DAYS,

@@ -38,7 +38,12 @@ interface Outgoing {
 }
 
 async function answerToken(request: Outgoing): Promise<WorkerResponse> {
-	const code = new URLSearchParams(await request.text()).get("code") ?? "";
+	const form = new URLSearchParams(await request.text());
+	// Exactly one way to prove who is asking, as the real ones insist.
+	if (form.has("client_secret") === form.has("client_assertion")) {
+		return WorkerResponse.json({ error: "invalid_client" }, { status: 401 });
+	}
+	const code = form.get("code") ?? "";
 	const idToken = new UnsecuredJWT(profileOf(code)).encode();
 	return WorkerResponse.json({ access_token: code, id_token: idToken, token_type: "Bearer" });
 }

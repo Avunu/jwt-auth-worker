@@ -71,9 +71,22 @@ hidden, so they can be added to a running worker in any order.
 | LinkedIn  | `LINKEDIN_CLIENT_ID`  | `LINKEDIN_CLIENT_SECRET`  | `<ISSUER>/callback/linkedin`  |
 
 - Google: a web application client. It needs no JavaScript origin.
-- Microsoft: register for accounts in any organisation and personal accounts.
+- Microsoft: register for accounts in any organisation and personal accounts. A certificate can take the
+  place of the secret, which Microsoft ends after two years at most: see below.
 - Facebook: add Facebook Login, with the `email` and `public_profile` permissions.
 - LinkedIn: add the product "Sign In with LinkedIn using OpenID Connect".
+
+For a certificate at Microsoft, make one and give the worker both parts as the secret
+`MICROSOFT_CERTIFICATE`. Upload only `microsoft.crt` to the app registration:
+
+```bash
+(umask 077; openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=auth.example.com" \
+	-keyout microsoft.key -out microsoft.crt)
+cat microsoft.key microsoft.crt | wrangler secret put MICROSOFT_CERTIFICATE
+```
+
+It wins over `MICROSOFT_CLIENT_SECRET` if both are set. Replace it before it expires: upload the new one,
+change the secret, then remove the old one.
 
 However somebody signs in, the same address is the same person. A provider is believed at once only
 about mailboxes it runs itself: Gmail and Google Workspace, and personal Microsoft accounts at
